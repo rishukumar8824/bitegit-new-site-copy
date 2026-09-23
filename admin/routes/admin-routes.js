@@ -14,10 +14,17 @@ function safeString(value, fallback = '') {
   return normalized || fallback;
 }
 
-// geoip-lite has no entry for many real IPs (notably Indian mobile CGNAT ranges),
-// so fall back to a live ip-api.com lookup. Promises are cached per IP so a
-// login history with many rows from one IP triggers a single request.
+// Live ip-api.com lookup. Promises are cached per IP so a login history with
+// many rows from one IP triggers a single request. Bounded so this never
+// grows without limit across the process lifetime.
+//
+// This used to try geoip-lite (a bundled offline IP->location database)
+// first. It was dropped: loading its dataset added 100MB+ of RSS to every
+// boot for a small admin-only convenience, and on the 512MB Starter plan
+// that was enough on its own to push the process into an OOM kill shortly
+// after startup.
 const _liveGeoCache = new Map();
+const LIVE_GEO_CACHE_MAX = 5000;
 const EMPTY_GEO = { country: '', region: '', city: '', timezone: '' };
 
 async function lookupLiveGeo(cleanIp) {
@@ -49,13 +56,10 @@ async function resolveLoginGeo(ip) {
   if (!cleanIp || cleanIp === 'unknown' || cleanIp.startsWith('127.') || cleanIp.startsWith('::1')) {
     return EMPTY_GEO;
   }
-  try {
-    const geo = require('geoip-lite').lookup(cleanIp);
-    if (geo && (geo.country || geo.city)) {
-      return { country: geo.country || '', region: geo.region || '', city: geo.city || '', timezone: geo.timezone || '' };
-    }
-  } catch (_) {}
   if (!_liveGeoCache.has(cleanIp)) {
+    if (_liveGeoCache.size >= LIVE_GEO_CACHE_MAX) {
+      _liveGeoCache.delete(_liveGeoCache.keys().next().value);
+    }
     _liveGeoCache.set(cleanIp, lookupLiveGeo(cleanIp));
   }
   return _liveGeoCache.get(cleanIp);

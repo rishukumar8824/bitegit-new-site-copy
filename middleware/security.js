@@ -22,6 +22,13 @@ function getRateLimitKey(req) {
 function createFallbackRateLimiter({ windowMs, max, message, skip }) {
   const state = new Map();
 
+  setInterval(() => {
+    const now = Date.now();
+    for (const [k, v] of state) {
+      if (now > v.resetAt) state.delete(k);
+    }
+  }, windowMs).unref();
+
   return function fallbackRateLimiter(req, res, next) {
     if (req.method === 'OPTIONS' || (typeof skip === 'function' && skip(req))) {
       return next();

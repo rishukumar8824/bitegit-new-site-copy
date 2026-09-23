@@ -1,6 +1,16 @@
 function createInMemoryRateLimiter({ windowMs, maxAttempts }) {
   const attempts = new Map();
 
+  // Without this sweep, entries never get deleted (only overwritten if the
+  // same key comes back), so this map grows without bound across the
+  // process lifetime for a public-facing admin login endpoint.
+  setInterval(() => {
+    const now = Date.now();
+    for (const [k, v] of attempts) {
+      if (now > v.resetAt) attempts.delete(k);
+    }
+  }, windowMs).unref();
+
   return function check(key) {
     const now = Date.now();
     const normalizedKey = String(key || 'unknown');
