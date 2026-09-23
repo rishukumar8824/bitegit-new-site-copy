@@ -6221,7 +6221,21 @@ app.get('/api/admin/wallet/deposits', requiresAdminSession, async (req, res) => 
 // ── Public Support Chat — user submits message ────────────────────────────────
 app.post('/api/support/chat', async (req, res) => {
   try {
-    const { message, topic, email, name } = req.body || {};
+    const { message, topic } = req.body || {};
+    // Prefer the verified session identity over the client-supplied form
+    // fields when the caller happens to be logged in, so a real account's
+    // ticket shows their actual name/email in the admin panel instead of
+    // falling back to "guest"/"User". Support itself stays open to
+    // logged-out visitors — this is a best-effort upgrade, not a gate.
+    let email = req.body?.email;
+    let name = req.body?.name;
+    try {
+      const sessionUser = await getP2PUserFromRequest(req, res);
+      if (sessionUser) {
+        email = sessionUser.email || email;
+        name = sessionUser.username || name;
+      }
+    } catch (_) {}
     // SECURITY: strict whole-string validation (see isValidSupportImage) — not just a
     // startsWith('data:image/') prefix check — to close a stored-XSS attribute-breakout.
     if (req.body?.image !== undefined && req.body?.image !== null && req.body.image !== '' && !isValidSupportImage(req.body.image)) {
