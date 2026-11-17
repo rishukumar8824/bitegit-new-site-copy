@@ -921,27 +921,87 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
     const profile = await adminUserProfiles.findOne({ userId: normalizedUserId });
     let email = String(profile?.email || '').trim().toLowerCase();
 
-    // Fallback: if no profile entry, derive email from p2pCredentials by matching derived userId
-    let credential = email ? await p2pCredentials.findOne({ email }) : null;
-    if (!email) {
+    // Find the credential: by the userId stored on it first (indexed, fast), then by email.
+    let credential = await p2pCredentials.findOne({ userId: normalizedUserId });
+    if (!credential && email) credential = await p2pCredentials.findOne({ email });
+    if (credential && !email) email = String(credential.email || '').trim().toLowerCase();
+    // Last resort: userId is derived from the email, so scan for a match.
+    if (!credential) {
       const allCreds = await p2pCredentials.find({}, { projection: { email: 1, role: 1 } }).toArray();
       const matched = allCreds.find(c => makeP2PUserId(String(c.email || '').trim().toLowerCase()) === normalizedUserId);
       if (matched) {
         email = String(matched.email || '').trim().toLowerCase();
-        credential = matched;
+        credential = await p2pCredentials.findOne({ _id: matched._id });
       }
     }
+
     const wallet = await wallets.findOne({ userId: normalizedUserId });
     const p2pOrderCount = await p2pOrders.countDocuments({ $or: [{ buyerUserId: normalizedUserId }, { sellerUserId: normalizedUserId }] });
     const tradeOrderCount = await tradeOrders.countDocuments({ userId: normalizedUserId });
+    const kycRequest = await p2pKycRequests.findOne({ userId: normalizedUserId });
+
+    // p2pCredentials.kycStatus is the real source of truth (same rule as listUsers).
+    const kycStatus = String(credential?.kycStatus || profile?.kycStatus || 'NOT_SUBMITTED').toUpperCase();
+    const fullName = String(
+      kycRequest?.fullName
+      || [kycRequest?.firstName, kycRequest?.lastName].filter(Boolean).join(' ')
+      || credential?.fullName || credential?.name || ''
+    ).trim();
+    const iso = (v) => (v ? toDate(v).toISOString() : null);
+
+    let paymentMethods = [];
+    if (repos && typeof repos.listPaymentMethods === 'function') {
+      try {
+        paymentMethods = (await repos.listPaymentMethods(normalizedUserId)).map((m) => {
+          const out = { ...m };
+          delete out._id;
+          return out;
+        });
+      } catch (_err) { paymentMethods = []; }
+    }
 
     return {
       userId: normalizedUserId,
       email,
       status: normalizeUserStatus(profile?.status || 'ACTIVE'),
-      kycStatus: String(profile?.kycStatus || 'PENDING').toUpperCase(),
-      kycRemarks: String(profile?.kycRemarks || ''),
+      kycStatus,
+      kycRemarks: String(profile?.kycRemarks || credential?.kycRejectionReason || kycRequest?.rejectionReason || ''),
       role: String(credential?.role || 'USER').toUpperCase(),
+      fullName,
+      dob: String(kycRequest?.dateOfBirth || ''),
+      mobile: String(credential?.phone || credential?.mobile || credential?.phoneNumber || ''),
+      country: String(credential?.country || ''),
+      address: String(credential?.address || ''),
+      createdAt: iso(credential?.createdAt),
+      lastActiveAt: iso(credential?.lastActiveAt || credential?.lastSeenAt),
+      lastLoginAt: iso(credential?.lastLoginAt),
+      lastLoginIp: String(credential?.lastLoginIp || credential?.lastIp || ''),
+      lastLoginDevice: String(credential?.lastLoginDevice || credential?.lastUserAgent || ''),
+      emailVerified: credential?.emailVerified !== false,
+      isMerchant: credential?.isMerchant === true,
+      merchantLevel: String(credential?.merchantLevel || ''),
+      kyc: kycRequest ? {
+        status: kycStatus,
+        requestId: String(kycRequest.requestId || ''),
+        firstName: String(kycRequest.firstName || ''),
+        lastName: String(kycRequest.lastName || ''),
+        fullName,
+        dob: String(kycRequest.dateOfBirth || ''),
+        aadhaarMasked: String(kycRequest.aadhaarMasked || ''),
+        submittedAt: iso(kycRequest.createdAt),
+        hasAadhaarFront: !!kycRequest.aadhaarFrontImage,
+        hasAadhaarBack: !!kycRequest.aadhaarBackImage,
+        hasSelfie: !!kycRequest.selfieWithDocumentImage,
+        hasVideo: !!kycRequest.livenessVideo,
+        faceMatch: kycRequest.faceMatch ? {
+          passed: !!kycRequest.faceMatch.passed,
+          score: kycRequest.faceMatch.score ?? null,
+          provider: String(kycRequest.faceMatch.provider || ''),
+          reason: String(kycRequest.faceMatch.reason || '')
+        } : null,
+        rejectionReason: String(kycRequest.rejectionReason || '')
+      } : { status: kycStatus },
+      paymentMethods,
       wallet: {
         balance: getAvailableBalance(wallet),
         lockedBalance: toNumber(wallet?.lockedBalance, 0)
@@ -951,6 +1011,25 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
         tradeOrderCount
       },
       flags: Array.isArray(profile?.flags) ? profile.flags : []
+    };
+  }
+
+  // Admin view of one P2P order's chat (buyer/seller messages), used by the order "Chat" button.
+  async function getP2POrderChat(orderId) {
+    const id = String(orderId || '').trim();
+    if (!id) return null;
+    const order = await p2pOrders.findOne({ $or: [{ id }, { orderId: id }, { reference: id }] });
+    if (!order) return null;
+    const messages = Array.isArray(order.messages) ? order.messages : [];
+    return {
+      orderId: String(order.id || id),
+      status: String(order.status || ''),
+      buyerUserId: String(order.buyerUserId || order.buyerId || ''),
+      sellerUserId: String(order.sellerUserId || order.sellerId || ''),
+      buyerUsername: String(order.buyerUsername || ''),
+      sellerUsername: String(order.sellerUsername || ''),
+      messages: messages.map((m) => ({ ...m })),
+      chatMessages: messages.map((m) => ({ ...m }))
     };
   }
 
@@ -1141,9 +1220,28 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
     const aadhaarMasked = String(kycRequest.aadhaarMasked || '');
     const aadhaarLast4 = aadhaarMasked.length >= 4 ? aadhaarMasked.slice(-4) : aadhaarMasked;
 
+    // If the user re-submitted after an admin review, the new request is the current state;
+    // otherwise the admin's decision (profile) wins, as before.
+    const reviewDoc = await adminKycDocuments.findOne({ userId: normalizedUserId });
+    const reviewedMs = reviewDoc?.reviewedAt ? toDate(reviewDoc.reviewedAt).getTime() : 0;
+    const submittedMs = kycRequest.createdAt ? toDate(kycRequest.createdAt).getTime() : 0;
+    const currentStatus = (profile?.kycStatus && reviewedMs >= submittedMs)
+      ? profile.kycStatus
+      : (kycRequest.status || profile?.kycStatus || 'PENDING');
+
     return {
       userId: normalizedUserId,
-      status: String(profile?.kycStatus || kycRequest.status || 'PENDING').toUpperCase(),
+      status: String(currentStatus).toUpperCase(),
+      requestId: String(kycRequest.requestId || ''),
+      firstName: kycRequest.firstName || '',
+      lastName: kycRequest.lastName || '',
+      rejectionReason: String(kycRequest.rejectionReason || ''),
+      faceMatch: kycRequest.faceMatch ? {
+        passed: !!kycRequest.faceMatch.passed,
+        score: kycRequest.faceMatch.score ?? null,
+        provider: String(kycRequest.faceMatch.provider || ''),
+        reason: String(kycRequest.faceMatch.reason || '')
+      } : null,
       fullName: kycRequest.fullName || [kycRequest.firstName, kycRequest.lastName].filter(Boolean).join(' ') || '',
       dob: kycRequest.dateOfBirth || '',
       aadhaarFront,
@@ -2508,6 +2606,7 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
     writeApiLog,
     listUsers,
     getUserById,
+    getP2POrderChat,
     upsertUserProfile,
     updateUserStatus,
     blockUserDevice,

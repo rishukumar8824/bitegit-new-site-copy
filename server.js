@@ -6520,6 +6520,11 @@ app.get('/api/admin/users/:userId/kyc/documents', requiresAdminSession, async (r
       aadhaarLast4: data.aadhaarLast4,
       aadhaarMasked: data.aadhaarMasked,
       submittedAt: data.submittedAt,
+      requestId: data.requestId,
+      firstName: data.firstName,
+      lastName: data.lastName,
+      rejectionReason: data.rejectionReason,
+      faceMatch: data.faceMatch,
       hasAadhaarFront: !!data.aadhaarFront,
       hasAadhaarBack: !!data.aadhaarBack,
       hasSelfie: !!data.selfie,
@@ -6658,6 +6663,28 @@ app.get('/api/admin/p2p/trades', requiresAdminSession, async (req, res) => {
     return res.json(result || { trades: [], total: 0 });
   } catch (e) { return res.status(500).json({ message: 'Failed to list P2P trades', error: e.message }); }
 });
+
+// Admin: list of P2P orders (the dashboard falls back to this path when /trades is unavailable)
+app.get('/api/admin/p2p/orders', requiresAdminSession, async (req, res) => {
+  try {
+    if (!adminStore || typeof adminStore.listP2PTrades !== 'function') return res.json({ orders: [], trades: [], total: 0 });
+    const { limit = 50, page = 1, status } = req.query;
+    const result = await adminStore.listP2PTrades({ limit: Number(limit), page: Number(page), status });
+    return res.json({ ...(result || {}), orders: (result && result.trades) || [] });
+  } catch (e) { return res.status(500).json({ message: 'Failed to list P2P orders', error: e.message }); }
+});
+
+// Admin: read one order's buyer/seller chat (admin chat viewer)
+async function adminOrderChatHandler(req, res) {
+  try {
+    if (!adminStore || typeof adminStore.getP2POrderChat !== 'function') return res.json({ messages: [], chatMessages: [] });
+    const chat = await adminStore.getP2POrderChat(req.params.orderId);
+    if (!chat) return res.status(404).json({ message: 'Order not found.' });
+    return res.json(chat);
+  } catch (e) { return res.status(500).json({ message: 'Failed to load chat', error: e.message }); }
+}
+app.get('/api/admin/p2p/trades/:orderId/chat', requiresAdminSession, adminOrderChatHandler);
+app.get('/api/admin/p2p/orders/:orderId/messages', requiresAdminSession, adminOrderChatHandler);
 
 app.get('/api/admin/p2p/disputes', requiresAdminSession, async (req, res) => {
   try {

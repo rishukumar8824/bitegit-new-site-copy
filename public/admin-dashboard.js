@@ -3192,6 +3192,44 @@ async function loadUpOverview() {
 
   // Load and render merchant badge section separately (async)
   loadUpMerchantBadge();
+  renderUpUserFilledDetails(user);
+}
+
+// Everything the user filled in themselves: KYC form details and saved payment methods.
+function renderUpUserFilledDetails(user) {
+  const el = document.getElementById('upOverviewContent');
+  if (!el || !user) return;
+  const old = document.getElementById('upUserFilledCard');
+  if (old) old.remove();
+  const esc = (v) => escapeHtml(String(v == null ? '' : v));
+  const row = (k, v) => `<div class="up-info-row"><span class="up-info-label">${esc(k)}</span><span class="up-info-value" style="font-size:12px;">${v === '' || v == null ? '-' : esc(v)}</span></div>`;
+  const kyc = user.kyc || {};
+  const fm = kyc.faceMatch;
+  const kycRows = kyc.requestId ? [
+    row('KYC Request', kyc.requestId),
+    row('First / Last Name', [kyc.firstName, kyc.lastName].filter(Boolean).join(' ')),
+    row('Date of Birth', kyc.dob),
+    row('Aadhaar', kyc.aadhaarMasked),
+    row('Submitted At', kyc.submittedAt ? formatDate(kyc.submittedAt) : ''),
+    row('Documents', [kyc.hasAadhaarFront && 'Aadhaar front', kyc.hasAadhaarBack && 'Aadhaar back', kyc.hasSelfie && 'Selfie', kyc.hasVideo && 'Video'].filter(Boolean).join(', ') || 'none'),
+    row('Face match', fm ? (fm.passed ? 'Passed' : 'Not passed') + (fm.score != null ? ' (' + fm.score + ')' : '') : ''),
+    kyc.rejectionReason ? row('Rejection reason', kyc.rejectionReason) : ''
+  ].join('') : '<div style="color:var(--text-2);font-size:12px;">No KYC submitted by this user yet.</div>';
+  const pms = Array.isArray(user.paymentMethods) ? user.paymentMethods : [];
+  const pmHtml = pms.length ? pms.map((m) => {
+    const bits = [m.upiId && 'UPI: ' + m.upiId, m.bankName && 'Bank: ' + m.bankName, m.accountNumber && 'A/C: ' + m.accountNumber, m.ifsc && 'IFSC: ' + m.ifsc, m.accountHolder && 'Holder: ' + m.accountHolder, m.details && String(m.details)].filter(Boolean).join(' • ');
+    return `<div style="padding:8px 0;border-top:1px solid var(--border);font-size:12px;"><b>${esc(m.type || 'OTHER')}</b>${m.nickname ? ' (' + esc(m.nickname) + ')' : ''}<div style="color:var(--text-2);margin-top:2px;">${esc(bits || '-')}</div></div>`;
+  }).join('') : '<div style="color:var(--text-2);font-size:12px;">No payment methods saved.</div>';
+  const login = [
+    row('Last login', user.lastLoginAt ? formatDate(user.lastLoginAt) : ''),
+    row('Last login IP', user.lastLoginIp),
+    row('Last login device', user.lastLoginDevice)
+  ].join('');
+  const card = document.createElement('div');
+  card.id = 'upUserFilledCard';
+  card.style.cssText = 'margin-top:10px;background:var(--bg-card);border-radius:10px;border:1px solid var(--border);padding:14px 16px;';
+  card.innerHTML = `<div style="font-weight:700;margin-bottom:6px;">Details filled by user</div>${kycRows}<div style="font-weight:700;margin:12px 0 4px;">Payment methods</div>${pmHtml}<div style="font-weight:700;margin:12px 0 4px;">Login info</div>${login}`;
+  el.appendChild(card);
 }
 
 async function loadUpMerchantBadge() {
