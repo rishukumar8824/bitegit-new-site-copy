@@ -1,1114 +1,306 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
-  <title>Identity Verification — Bitcovex</title>
-  <style>
-    *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-    html,body{background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',sans-serif;min-height:100%;-webkit-font-smoothing:antialiased}
-    .screen{display:block}
-    .hidden{display:none!important}
-
-    /* ── Back arrow topbar ── */
-    .topbar{display:flex;align-items:center;padding:.9rem 1rem .75rem}
-    .back-arrow{background:none;border:none;color:#fff;font-size:1.5rem;cursor:pointer;padding:0;line-height:1;flex-shrink:0;font-weight:300}
-    .topbar-title{font-size:1rem;font-weight:700;flex:1;text-align:center}
-    .topbar-spacer{width:24px}
-
-    /* ── STATUS SCREEN ── */
-    .pv-card{margin:.2rem 1rem .5rem;background:#1c1c1c;border-radius:14px;padding:1rem 1.1rem}
-    .pv-title{font-size:1rem;font-weight:700;margin-bottom:.5rem}
-    .pv-row{display:flex;align-items:center;justify-content:space-between}
-    .not-verified{background:#2a2a2a;color:#999;font-size:.7rem;padding:.22rem .55rem;border-radius:5px;font-weight:500}
-    .verified-badge{background:rgba(0,184,151,.15);color:#00b897;font-size:.7rem;padding:.22rem .55rem;border-radius:5px;font-weight:600}
-    .pending-badge{background:rgba(52,152,219,.12);color:#3498db;font-size:.7rem;padding:.22rem .55rem;border-radius:5px;font-weight:500}
-    .amount-link{color:#F5A524;font-size:.8rem;text-decoration:none;font-weight:500}
-    .page-sep{height:8px;background:#111;margin:.3rem 0}
-    .country-row{margin:.2rem 1rem;background:#1c1c1c;border-radius:14px;padding:.9rem 1rem;display:flex;align-items:center;gap:.75rem;cursor:pointer}
-    .country-row:active{background:#222}
-    .flag{font-size:1.4rem;width:28px;text-align:center;flex-shrink:0}
-    .country-name{flex:1;font-size:.95rem;font-weight:500}
-    .chev{color:#555;font-size:.85rem;font-weight:300}
-    .kyc-card{margin:.5rem 1rem;background:#1c1c1c;border-radius:14px;padding:1rem 1.1rem}
-    .kyc-row{display:flex;align-items:flex-start;justify-content:space-between;gap:.5rem}
-    .kyc-section-title{font-size:.97rem;font-weight:700;margin-bottom:.3rem}
-    .kyc-perm{font-size:.8rem;color:#888;line-height:1.55}
-    .verify-btn{background:#F5A524;border:none;border-radius:20px;padding:.5rem 1.2rem;color:#fff;font-size:.85rem;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0}
-    .kyc-sep{height:1px;background:#2a2a2a;margin:.85rem 0}
-    .kyc-crypto-title{font-size:.97rem;font-weight:700;margin-bottom:.65rem}
-    .limit-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:.4rem}
-    .limit-label{font-size:.85rem;color:#888}
-    .limit-val{font-size:.85rem;font-weight:500}
-
-    /* ── DETAILS SCREEN (IMG_5114) ── */
-    .details-screen{background:#000;min-height:100vh;display:flex;flex-direction:column}
-    .details-body{padding:0 1rem;flex:1}
-    .details-heading{font-size:1.75rem;font-weight:800;line-height:1.22;margin-bottom:.4rem}
-    .details-sub{font-size:.82rem;color:#888;line-height:1.5;margin-bottom:1.3rem}
-    .field-label{font-size:.83rem;color:#ddd;font-weight:500;margin-bottom:.4rem}
-    .dropdown-row{background:#1c1c1c;border-radius:12px;padding:.88rem 1rem;display:flex;align-items:center;gap:.75rem;cursor:pointer;margin-bottom:1rem}
-    .dropdown-row:active{background:#222}
-    .dropdown-val{flex:1;font-size:.93rem;font-weight:500}
-    .dropdown-ph{flex:1;font-size:.93rem;color:#555}
-    .dd-arrow{color:#888;font-size:.65rem}
-
-    /* ── COUNTRY LIST PAGE (IMG_5115) ── */
-    .country-page{background:#000;min-height:100vh;display:flex;flex-direction:column}
-    .country-search-wrap{position:relative;padding:.2rem 1rem .5rem;flex-shrink:0}
-    .country-search-icon{position:absolute;left:1.85rem;top:50%;transform:translateY(-50%);color:#666;font-size:.85rem;pointer-events:none}
-    .country-search-input{width:100%;background:#1c1c1c;border:none;border-radius:22px;padding:.75rem 1rem .75rem 2.6rem;color:#fff;font-size:.9rem;outline:none}
-    .country-search-input::placeholder{color:#555}
-    .country-list-wrap{flex:1;overflow-y:auto;padding-right:22px;-webkit-overflow-scrolling:touch}
-    .alpha-section-label{font-size:.82rem;color:#888;padding:.55rem 1rem .3rem;font-weight:500}
-    .country-list-item{display:flex;align-items:center;gap:.85rem;padding:.72rem 1rem;cursor:pointer;border-bottom:1px solid #0f0f0f}
-    .country-list-item:active{background:#111}
-    .flag-lg{font-size:1.45rem;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0}
-    .country-list-name{flex:1;font-size:.93rem;font-weight:500}
-    .not-sup{background:#222;color:#666;font-size:.6rem;padding:.15rem .45rem;border-radius:4px;font-weight:500}
-    .alpha-index{position:fixed;right:3px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;z-index:10}
-    .alpha-index a{font-size:.58rem;color:#888;cursor:pointer;padding:.09rem .3rem;text-align:center;text-decoration:none}
-    .alpha-index a:active{color:#fff}
-
-    /* ── SUMSUB-STYLE SCREENS (dark navy, IMG_5116-5119) ── */
-    .sub-screen{background:#1a1d2e;min-height:100vh;display:flex;flex-direction:column}
-    .sub-close-row{display:flex;justify-content:flex-end;padding:1rem 1rem .3rem;flex-shrink:0}
-    .sub-close{width:38px;height:38px;background:rgba(255,255,255,.1);border:none;border-radius:50%;color:#fff;font-size:.9rem;cursor:pointer;display:flex;align-items:center;justify-content:center}
-    .sub-body{flex:1;padding:0 1rem}
-    .sub-icon-wrap{display:flex;justify-content:center;margin-bottom:1.3rem}
-    .sub-heading{font-size:1.3rem;font-weight:800;text-align:center;margin-bottom:1.4rem;line-height:1.3}
-    .sub-sub{font-size:.83rem;color:#aaa;text-align:center;margin-bottom:1.5rem;line-height:1.5}
-    .sub-bottom{padding:.8rem 1rem calc(1.8rem + env(safe-area-inset-bottom));flex-shrink:0}
-    .sub-continue{width:100%;background:#F5A524;border:none;border-radius:50px;padding:.95rem;font-size:1rem;font-weight:700;color:#fff;cursor:pointer}
-    .sub-continue:disabled{background:#3a3520;color:#7a6830;cursor:not-allowed}
-    .powered-by{text-align:center;font-size:.7rem;color:#555;margin-top:.55rem}
-
-    /* Radio options */
-    .radio-opt{display:flex;align-items:center;gap:.85rem;padding:.9rem 1rem;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:12px;cursor:pointer;margin-bottom:.7rem;-webkit-user-select:none}
-    .radio-opt:active{background:rgba(255,255,255,.09)}
-    .radio-opt-icon{font-size:1.1rem;width:24px;text-align:center;flex-shrink:0}
-    .radio-opt-label{flex:1;font-size:.95rem;font-weight:500}
-    .radio-circle{width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.25);flex-shrink:0;display:flex;align-items:center;justify-content:center}
-    .radio-circle.on{background:#2563eb;border-color:#2563eb}
-    .radio-circle.on::after{content:'';width:8px;height:8px;border-radius:50%;background:#fff}
-
-    /* Step items */
-    .step-item{display:flex;align-items:center;gap:.85rem;padding:.9rem 1rem;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:12px;margin-bottom:.6rem}
-    .step-item-icon{font-size:1.2rem;width:28px;text-align:center;flex-shrink:0;color:#bbb}
-    .step-item-title{font-size:.95rem;font-weight:700}
-    .step-item-sub{font-size:.77rem;color:#888;margin-top:.1rem}
-
-    /* Sumsub ID card */
-    .sub-id-card{border:1.5px solid #2563eb;border-radius:12px;padding:.9rem 1rem;display:flex;align-items:flex-start;gap:.8rem;cursor:pointer;margin-bottom:.6rem}
-    .sub-id-lightning{color:#F5A524;font-size:1.1rem;flex-shrink:0;margin-top:.05rem}
-    .sub-id-title{font-size:.93rem;font-weight:800;margin-bottom:.2rem}
-    .sub-id-sub{font-size:.76rem;color:#aaa;line-height:1.4}
-    .sub-checkbox{width:22px;height:22px;border:2px solid rgba(255,255,255,.25);border-radius:4px;flex-shrink:0;margin-left:auto;display:flex;align-items:center;justify-content:center;flex-direction:column;margin-top:.05rem}
-    .sub-checkbox.on{background:#2563eb;border-color:#2563eb;color:#fff;font-size:.75rem}
-
-    /* Sub dropdown (for doc type screen) */
-    .sub-field-label{font-size:.85rem;color:#fff;font-weight:600;margin-bottom:.4rem}
-    .sub-dropdown{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:.8rem 1rem;display:flex;align-items:center;gap:.75rem;cursor:pointer;margin-bottom:1.2rem}
-    .sub-dropdown-flag{font-size:1.25rem;flex-shrink:0}
-    .sub-dropdown-name{flex:1;font-size:.92rem;font-weight:500}
-    .sub-chev{color:#888;font-size:.75rem}
-
-    /* Privacy text */
-    .privacy-text{font-size:.74rem;color:#888;line-height:1.6;text-align:center;padding:0 .3rem;margin-bottom:.8rem}
-    .privacy-link{color:#3b82f6;text-decoration:none}
-
-    /* ── UPLOAD SCREENS ── */
-    .upload-screen{background:#000;min-height:100vh;display:flex;flex-direction:column}
-    .upload-topbar{display:flex;align-items:center;justify-content:space-between;padding:.85rem 1rem}
-    .upload-doc-label{font-size:.83rem;color:#666}
-    .upload-steps-row{display:flex;gap:4px;padding:0 1rem .7rem;flex-shrink:0}
-    .ustep{height:3px;flex:1;border-radius:2px;background:#1c1c1c;transition:background .3s}
-    .ustep.active{background:#F5A524}
-    .ustep.done{background:#00b897}
-    .upload-title{font-size:1.05rem;font-weight:800;padding:0 1rem .2rem}
-    .upload-hint{font-size:.74rem;color:#666;padding:0 1rem .9rem;line-height:1.5}
-    .upload-zone{margin:0 1rem;background:#0d0d0d;border:2px dashed #2a2a2a;border-radius:18px;min-height:215px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8rem;padding:2rem 1rem;cursor:pointer;position:relative;transition:border-color .2s}
-    .upload-zone.has-img{border-color:#F5A524;border-style:solid}
-    .upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;z-index:2}
-    .upload-preview{width:100%;max-height:195px;object-fit:cover;border-radius:12px;display:none}
-    .upload-zone-ico{font-size:2.5rem;opacity:.35}
-    .upload-zone-lbl{font-size:.93rem;font-weight:700;color:#ccc}
-    .upload-zone-hint{font-size:.7rem;color:#555;text-align:center;line-height:1.5}
-    .tips-box{margin:.85rem 1rem 0;background:rgba(245,165,36,.05);border:1px solid rgba(245,165,36,.15);border-radius:12px;padding:.75rem .95rem}
-    .tips-title{font-size:.72rem;color:#F5A524;font-weight:700;margin-bottom:.4rem}
-    .tip-item{font-size:.7rem;color:#666;display:flex;gap:.4rem;margin:.18rem 0;line-height:1.4}
-    .tip-item::before{content:"•";color:#F5A524;flex-shrink:0}
-    .upload-bottom{background:#000;padding:.9rem 1rem calc(1.5rem + env(safe-area-inset-bottom));border-top:1px solid #111;margin-top:auto}
-    .upload-next{width:100%;background:#F5A524;border:none;border-radius:50px;padding:.95rem;font-size:1rem;font-weight:800;color:#fff;cursor:pointer}
-    .upload-next:disabled{background:#2a2010;color:#665430;cursor:not-allowed}
-
-    /* Selfie */
-    .selfie-card{margin:0 1rem;background:#0d0d0d;border:1px solid #1c1c1c;border-radius:18px;padding:1.8rem 1rem;display:flex;flex-direction:column;align-items:center;gap:.9rem}
-    .selfie-circle{width:148px;height:148px;border-radius:50%;border:2px solid rgba(245,165,36,.3);background:rgba(245,165,36,.05);display:flex;align-items:center;justify-content:center;font-size:4rem;overflow:hidden}
-    .selfie-rule{display:flex;align-items:center;gap:.6rem;font-size:.77rem;color:#666;width:100%}
-    .selfie-rule-ico{width:20px;text-align:center;flex-shrink:0;font-size:.95rem}
-    .selfie-take-btn{background:#F5A524;border:none;border-radius:50px;padding:.7rem 2rem;color:#fff;font-size:.9rem;font-weight:700;cursor:pointer}
-
-    /* Form submit */
-    .form-group{margin-bottom:.9rem}
-    .form-lbl{font-size:.77rem;color:#888;margin-bottom:.35rem;font-weight:500}
-    .form-inp{background:#1c1c1c;border:1px solid #2a2a2a;border-radius:12px;padding:.85rem 1rem;color:#fff;font-size:.93rem;outline:none;width:100%}
-    .form-inp:focus{border-color:rgba(245,165,36,.4)}
-    .basic-inp{background:#252838;border-color:#30354a;}
-
-    /* Bottom sticky for black screens */
-    .black-bottom{position:sticky;bottom:0;background:#000;padding:.9rem 1rem calc(1.5rem + env(safe-area-inset-bottom));border-top:1px solid #111}
-    .orange-btn{width:100%;background:#F5A524;border:none;border-radius:50px;padding:.95rem;font-size:1rem;font-weight:700;color:#fff;cursor:pointer}
-    .orange-btn:disabled{background:#2a2010;color:#665430;cursor:not-allowed}
-
-    /* Pending/Verified screens */
-    .timeline-dot{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.85rem;flex-shrink:0}
-    .tl-connector{width:1px;height:20px;background:#1c1c1c;margin-left:16px}
-
-    /* Toast */
-    .toast{position:fixed;bottom:2rem;left:50%;transform:translateX(-50%);background:#1a1a1a;border:1px solid #333;color:#fff;padding:.65rem 1.3rem;border-radius:50px;font-size:.82rem;z-index:9999;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;max-width:92vw}
-    .toast.show{opacity:1}
-
-    /* Sub sheet (for doc type country dropdown) */
-    .sht-overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:300;display:flex;align-items:flex-end}
-    .sht-overlay.hidden{display:none}
-    .sht-box{width:100%;background:#1c1f30;border-radius:22px 22px 0 0;max-height:75vh;display:flex;flex-direction:column;overflow:hidden}
-    .sht-handle{width:36px;height:4px;background:#333;border-radius:2px;margin:.7rem auto .3rem}
-    .sht-head{display:flex;align-items:center;justify-content:space-between;padding:.35rem 1rem .6rem}
-    .sht-title{font-size:.95rem;font-weight:700}
-    .sht-close{width:30px;height:30px;background:#2a2a2a;border:none;border-radius:50%;color:#aaa;font-size:.8rem;cursor:pointer}
-    .sht-search{margin:.3rem 1rem .6rem;background:#111;border:1px solid #2a2a2a;border-radius:10px;padding:.65rem 1rem;color:#fff;font-size:.88rem;outline:none;width:calc(100% - 2rem)}
-    .sht-list{overflow-y:auto;flex:1}
-    .sht-item{display:flex;align-items:center;gap:.75rem;padding:.7rem 1rem;cursor:pointer;border-top:1px solid #1a1a2a}
-    .sht-item:active{background:#222}
-    .sht-chk{color:#F5A524;margin-left:auto;font-size:.9rem}
-
-    /* scrollbar hide */
-    *{scrollbar-width:none}
-    *::-webkit-scrollbar{display:none}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Identity Verification — Bitcovex</title>
+<style>
+:root{--ink:#1b1b1b;--muted:#6b6f73;--field:#eff0f0;--border:#c5c7c9;--red:#d8453a;--btn:#1c1c1e;--btnoff:#7c7c7c;--green:#06a35a;--amber:#e08a00}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#fff;color:var(--ink);font-family:Inter,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+#app{max-width:480px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;padding:0 16px 12px}
+.top{display:flex;align-items:center;gap:10px;padding:18px 0 12px}
+.circle{width:38px;height:38px;border-radius:50%;border:1px solid var(--border);background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ink);font-size:16px;padding:0}
+.circle svg{width:18px;height:18px}
+.stepword{font-size:15px}
+.chip{min-width:42px;height:38px;border:1px solid var(--ink);border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:14px;padding:0 8px}
+.chip b{font-weight:700}.chip span{color:var(--muted)}
+.sp{flex:1}
+.card{flex:1;border:1px solid var(--border);border-radius:28px;padding:20px 16px 16px;display:flex;flex-direction:column;min-height:0}
+.card-body{flex:1}
+h1{margin:6px 0 0;text-align:center;font-size:22px;line-height:1.25;font-weight:700}
+.sub{margin:10px 0 4px;text-align:center;font-size:14px;line-height:1.45}
+.lab{margin:18px 0 8px;font-size:14.5px}.lab i{color:var(--red);font-style:normal}
+.inp,.sel{width:100%;height:44px;border:1px solid transparent;border-radius:12px;background:var(--field);padding:0 14px;font:inherit;font-size:14px;color:var(--ink);display:flex;align-items:center;gap:10px;outline:0}
+.inp::placeholder{color:var(--muted)}
+.inp:focus{border-color:var(--ink)}
+.sel{cursor:pointer;text-align:left}
+.sel .v{flex:1}.sel .ph{color:var(--muted)}
+.err{border-color:var(--red)!important}.errtxt{color:var(--red);font-size:11px;margin-top:4px}
+.flag{width:24px;height:18px;border-radius:2px;object-fit:cover}
+.docs{background:var(--field);border-radius:12px;overflow:hidden}
+.doc{display:flex;align-items:center;height:48px;padding:0 14px;cursor:pointer;border-top:1px solid #dadcdd;font-size:14.5px}
+.doc:first-child{border-top:0}.doc .t{flex:1}
+.radio{width:22px;height:22px;border-radius:50%;background:#fff;border:1px solid var(--border);display:flex;align-items:center;justify-content:center}
+.radio i{width:12px;height:12px;border-radius:50%;background:var(--ink);display:none}.doc.on .radio i{display:block}
+.req{margin-top:16px;font-size:12px;color:var(--muted)}.req i{color:var(--red);font-style:normal}
+.btn{margin-top:14px;width:100%;height:48px;border:0;border-radius:24px;background:var(--btn);color:#fff;font:inherit;font-size:15px;cursor:pointer}
+.btn:disabled{background:var(--btnoff);cursor:default}
+.up{margin-top:18px;cursor:pointer}
+.up svg{width:22px;height:22px}
+.up .nm{margin-top:6px;font-size:15px;font-weight:700}.up .nm i{color:var(--red);font-style:normal;font-weight:400}
+.up .hint{margin-top:4px;font-size:14.5px}
+.file{margin-top:8px;display:inline-block;border:1px solid #767676;border-radius:4px;background:#efefef;font-size:13px;padding:3px 10px}
+.prev{margin-top:8px;width:100%;height:130px;object-fit:cover;border-radius:10px;display:none}
+.fmt{margin-top:22px;text-align:center;font-size:13px;color:var(--muted)}
+.hubrow{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:14px;padding:16px;margin-top:12px;cursor:pointer}
+.hubrow.off{cursor:default}
+.hubrow .tt{flex:1}.hubrow .tt b{display:block;font-size:15px}.hubrow .tt span{font-size:12px;color:var(--muted)}
+.st{font-size:12.5px;font-weight:600;color:var(--muted)}.st.ok{color:var(--green)}.st.pend{color:var(--amber)}.st.bad{color:var(--red)}
+.why{margin:8px 4px 0;font-size:12px;color:var(--red)}
+.note{margin:12px 0 0;font-size:12.5px;color:var(--muted);text-align:center}
+.banner{margin-top:12px;border:1px solid var(--border);border-radius:12px;padding:12px;font-size:13px;text-align:center}
+.banner a{color:var(--ink);font-weight:600}
+.big{display:flex;justify-content:center;margin:30px 0 8px}.big svg{width:64px;height:64px}
+.srch{margin:8px 0 6px}
+.clist{max-height:62vh;overflow:auto}
+.crow{display:flex;align-items:center;gap:12px;height:46px;cursor:pointer;font-size:14px}.crow .t{flex:1}
+.pw{padding:10px 4px 0;color:var(--muted)}.pw svg{height:18px;width:auto;display:block}
+.hidden{display:none!important}
+</style>
 </head>
 <body>
-
-<!-- ══════════════════════════════════
-     SCREEN 0 — IDENTITY VERIFICATION STATUS (IMG_5113)
-══════════════════════════════════ -->
-<div class="screen" id="screenStatus">
-  <div class="topbar">
-    <button class="back-arrow" onclick="history.back()">←</button>
-    <span class="topbar-title">Identity Verification</span>
-    <span class="topbar-spacer"></span>
+<div id="app">
+  <div class="top" id="top">
+    <button class="circle" id="backBtn" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <span class="stepword" id="stepWord">Step</span>
+    <span class="chip" id="stepChip"><b id="stepN">1</b><span>/2</span></span>
+    <span class="sp"></span>
+    <button class="circle" aria-label="Language"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></button>
   </div>
 
-  <!-- Personal Verification card -->
-  <div class="pv-card">
-    <div class="pv-title">Personal Verification</div>
-    <div class="pv-row">
-      <span id="statusBadge" class="not-verified">Not Verified</span>
-      <a href="#" class="amount-link" onclick="return false">Current Amount Limit</a>
-    </div>
-  </div>
+  <div class="card" id="card">
+    <!-- HUB -->
+    <section class="card-body" id="s-hub">
+      <h1>Verify to Unlock Access</h1>
+      <p class="sub">Complete each verification to unlock all features such as P2P trading and payment methods.</p>
+      <div id="loginBanner" class="banner hidden">Please <a href="/auth?next=/kyc">log in</a> to verify your identity.</div>
+      <div class="hubrow" id="rowId"><div class="tt"><b>Identity</b><span>Personal details and ID document</span></div><span class="st" id="stId">Not Verified</span></div>
+      <div class="why hidden" id="whyId"></div>
+      <div class="hubrow" id="rowAd"><div class="tt"><b>Residency Address</b><span>Proof of address</span></div><span class="st" id="stAd">Not Verified</span></div>
+      <div class="why hidden" id="whyAd"></div>
+    </section>
 
-  <div class="page-sep"></div>
+    <!-- STEP 1 -->
+    <section class="card-body hidden" id="s-1">
+      <h1>Help us confirm your data</h1>
+      <p class="sub">Fill in the required fields to verify your data.</p>
+      <div class="lab">First name <i>*</i></div><input class="inp" id="fFirst" placeholder="First name" autocomplete="given-name"><div class="errtxt hidden" id="eFirst">Required</div>
+      <div class="lab">Middle name</div><input class="inp" id="fMiddle" placeholder="Middle name" autocomplete="additional-name">
+      <div class="lab">Last name <i>*</i></div><input class="inp" id="fLast" placeholder="Last name" autocomplete="family-name"><div class="errtxt hidden" id="eLast">Required</div>
+      <div class="lab">Nationality <i>*</i></div><button type="button" class="sel" id="selNat"></button>
+      <div class="lab">Date of birth <i>*</i></div><input class="inp" id="fDob" type="date" placeholder="dd/mm/yyyy"><div class="errtxt hidden" id="eDob">Required</div>
+    </section>
 
-  <!-- Country row -->
-  <div class="country-row" id="statusCountryRow" onclick="openCountryPage('status')">
-    <span class="flag" id="statusFlag">🇮🇳</span>
-    <span class="country-name" id="statusCountryName">India</span>
-    <span class="chev">›</span>
-  </div>
+    <!-- STEP 2 -->
+    <section class="card-body hidden" id="s-2">
+      <h1>Select type and issuing country of your identity document</h1>
+      <div class="lab">Issuing country <i>*</i></div><button type="button" class="sel" id="selIss"></button>
+      <div class="lab">Document type <i>*</i></div>
+      <div class="docs" id="docs"></div>
+      <div class="req"><i>*</i> Required fields</div>
+    </section>
 
-  <!-- KYC info card -->
-  <div class="kyc-card">
-    <div class="kyc-row">
-      <div>
-        <div class="kyc-section-title">Identity Verification</div>
-        <div class="kyc-perm">Add Fiat Trading Permission</div>
-        <div class="kyc-perm">Add Verification of Merchant Permission</div>
-      </div>
-      <div id="statusVerifyWrap">
-        <button class="verify-btn" onclick="showScreen('screenDetails')">Verify Now</button>
-      </div>
-    </div>
-    <div class="kyc-sep"></div>
-    <div class="kyc-crypto-title">Cryptocurrency</div>
-    <div class="limit-row">
-      <span class="limit-label">Deposit</span>
-      <span class="limit-val">No Limit</span>
-    </div>
-    <div class="limit-row">
-      <span class="limit-label">Withdraw</span>
-      <span class="limit-val" id="withdrawLimit">500K USDT / D</span>
-    </div>
+    <!-- STEP 3 -->
+    <section class="card-body hidden" id="s-3">
+      <h1>Upload your document</h1>
+      <p class="sub">Ensure all details on the photo is visible and easy to read</p>
+      <div class="lab">Document type</div><button type="button" class="sel" id="selDoc"></button>
+      <div class="up" id="upFront"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 18a4 4 0 010-8 5 5 0 019.6-1A4.5 4.5 0 0117 18M12 12v7M9 15l3-3 3 3"/></svg><div class="nm" id="nmFront">Front side <i>*</i></div><div class="hint" id="hFront">Choose from your device</div><span class="file" id="bFront">Choose file</span><img class="prev" id="pFront" alt=""><div class="errtxt hidden" id="eFront">Required</div><input type="file" id="iFront" accept="image/*" class="hidden"></div>
+      <div class="up" id="upBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 18a4 4 0 010-8 5 5 0 019.6-1A4.5 4.5 0 0117 18M12 12v7M9 15l3-3 3 3"/></svg><div class="nm">Back side <i>*</i></div><div class="hint" id="hBack">Choose from your device</div><span class="file" id="bBack">Choose file</span><img class="prev" id="pBack" alt=""><div class="errtxt hidden" id="eBack">Required</div><input type="file" id="iBack" accept="image/*" class="hidden"></div>
+      <div class="fmt">JPG, PNG, HEIC or WEBP (max 50 MB)</div>
+      <div class="req"><i>*</i> Required fields</div>
+      <div class="errtxt hidden" id="eSubmit" style="margin-top:10px"></div>
+    </section>
+
+    <!-- ADDRESS -->
+    <section class="card-body hidden" id="s-ad">
+      <h1>Proof of residency address</h1>
+      <p class="sub">Upload a utility bill, bank statement or government letter showing your name and address, issued in the last 3 months.</p>
+      <div class="up" id="upAd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 18a4 4 0 010-8 5 5 0 019.6-1A4.5 4.5 0 0117 18M12 12v7M9 15l3-3 3 3"/></svg><div class="nm">Proof of address <i>*</i></div><div class="hint">Choose from your device</div><span class="file">Choose file</span><img class="prev" id="pAd" alt=""><div class="errtxt hidden" id="eAd">Required</div><input type="file" id="iAd" accept="image/*" class="hidden"></div>
+      <div class="fmt">JPG, PNG, HEIC or WEBP (max 50 MB)</div>
+      <div class="req"><i>*</i> Required fields</div>
+      <div class="errtxt hidden" id="eAdSubmit" style="margin-top:10px"></div>
+    </section>
+
+    <!-- RESULT -->
+    <section class="card-body hidden" id="s-done">
+      <div class="big"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-7"/></svg></div>
+      <h1 id="doneTitle">Under Review</h1>
+      <p class="sub" id="doneText"></p>
+    </section>
+
+    <!-- COUNTRY PICKER -->
+    <section class="card-body hidden" id="s-country">
+      <h1 id="cTitle" style="text-align:left;font-size:18px">Country</h1>
+      <input class="inp srch" id="cSearch" placeholder="Search">
+      <div class="clist" id="cList"></div>
+    </section>
+
+    <button class="btn hidden" id="mainBtn">Continue</button>
   </div>
+  <div class="pw"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 138 22" width="138" height="22" fill="none" aria-labelledby="sns-uikit-logo-title" role="img" ><title id="sns-uikit-logo-title">Powered by Sumsub</title><path fill="currentColor" d="M2.132 15V7.727h2.87q.827 0 1.41.316.58.313.887.87.309.555.309 1.279 0 .725-.313 1.278-.312.555-.905.863-.59.309-1.428.309H3.134V11.41h1.58q.444 0 .731-.153.291-.156.434-.43.145-.276.145-.635 0-.363-.145-.632a.97.97 0 0 0-.434-.423q-.291-.153-.738-.153H3.67V15zm8.823.107q-.828 0-1.431-.352a2.4 2.4 0 0 1-.927-.987q-.327-.636-.327-1.474 0-.845.327-1.477.327-.636.927-.987.604-.356 1.43-.356.829 0 1.428.356.604.351.93.987.328.632.328 1.477 0 .838-.327 1.474a2.4 2.4 0 0 1-.93.987q-.6.351-1.428.351m.007-1.172a.94.94 0 0 0 .629-.213q.251-.217.38-.59.13-.372.13-.849 0-.476-.13-.848a1.3 1.3 0 0 0-.38-.59.93.93 0 0 0-.629-.216.96.96 0 0 0-.64.216q-.255.217-.386.59a2.6 2.6 0 0 0-.128.848q0 .476.128.85.13.372.387.589a.97.97 0 0 0 .639.213m4.6 1.065-1.484-5.455h1.53l.846 3.665h.05l.88-3.665h1.502l.895 3.644h.046l.831-3.644h1.527L20.705 15h-1.602l-.937-3.43h-.068L17.161 15zm9.78.107q-.843 0-1.45-.341a2.34 2.34 0 0 1-.93-.973q-.327-.633-.326-1.495 0-.843.326-1.478.327-.636.92-.99.596-.356 1.4-.356.539 0 1.004.174.47.171.817.515.35.345.547.867.195.518.195 1.214v.416h-4.606v-.938h3.182q0-.326-.142-.578a1 1 0 0 0-.394-.395 1.1 1.1 0 0 0-.58-.145q-.343 0-.61.16a1.1 1.1 0 0 0-.412.422q-.15.262-.152.586v.891q0 .405.149.7.152.294.43.455.276.16.656.16.252 0 .462-.072a.927.927 0 0 0 .586-.561l1.399.093a1.9 1.9 0 0 1-.437.88q-.327.373-.845.583-.515.206-1.19.206m3.49-.107V9.545H30.3v.952h.057q.15-.507.5-.767.352-.263.81-.263a2.3 2.3 0 0 1 .476.054v1.342a2.642 2.642 0 0 0-.64-.082 1.2 1.2 0 0 0-.596.146 1.07 1.07 0 0 0-.561.987V15zm6.324.107q-.841 0-1.449-.341a2.34 2.34 0 0 1-.93-.973q-.327-.633-.327-1.495 0-.843.327-1.478.326-.636.92-.99.596-.356 1.398-.356.54 0 1.005.174.47.171.817.515.352.345.547.867.195.518.195 1.214v.416h-4.605v-.938h3.181q0-.326-.142-.578a1 1 0 0 0-.394-.395 1.1 1.1 0 0 0-.579-.145q-.345 0-.61.16a1.1 1.1 0 0 0-.412.422q-.15.262-.153.586v.891q0 .405.15.7t.429.455q.276.16.657.16.252 0 .461-.072a.926.926 0 0 0 .586-.561l1.4.093a1.9 1.9 0 0 1-.437.88q-.327.373-.846.583-.515.206-1.19.206m5.5-.018a2.06 2.06 0 0 1-1.125-.32q-.502-.322-.796-.948-.29-.629-.29-1.541 0-.937.301-1.56.302-.624.803-.933a2.06 2.06 0 0 1 1.104-.313q.459 0 .764.157.309.152.497.383.192.227.29.448h.047V7.727h1.51V15h-1.492v-.874h-.064a2 2 0 0 1-.302.451 1.5 1.5 0 0 1-.5.366 1.7 1.7 0 0 1-.746.146m.48-1.204q.366 0 .618-.199.255-.202.39-.565a2.4 2.4 0 0 0 .139-.848q0-.487-.135-.845-.135-.36-.39-.554a1 1 0 0 0-.622-.196.98.98 0 0 0-.629.203q-.255.203-.387.56a2.4 2.4 0 0 0-.131.832q0 .476.131.841.136.363.388.568a.98.98 0 0 0 .628.203M47.346 15V7.727h1.514v2.735h.046q.099-.22.288-.448.19-.231.497-.383.309-.156.767-.157.597 0 1.1.313.505.309.807.934.3.621.301 1.559 0 .912-.294 1.541-.292.626-.796.948-.501.32-1.122.32-.44 0-.75-.146a1.6 1.6 0 0 1-.5-.366q-.195-.224-.298-.45h-.068V15zm1.482-2.727q0 .486.135.848.135.363.39.565.255.2.622.199a.98.98 0 0 0 .625-.203q.256-.205.387-.568.135-.366.135-.841a2.4 2.4 0 0 0-.132-.831 1.24 1.24 0 0 0-.387-.561.98.98 0 0 0-.628-.203 1 1 0 0 0-.625.196q-.252.195-.387.554-.135.358-.135.845m5.606 4.773q-.288 0-.54-.047a2 2 0 0 1-.412-.11l.341-1.13q.267.082.48.09a.6.6 0 0 0 .373-.1q.159-.106.259-.362l.089-.23-1.957-5.612h1.59l1.13 4.006h.057l1.14-4.006h1.601l-2.12 6.044q-.152.441-.415.768-.26.33-.657.507-.398.181-.959.181M72.92 10.472c.1 0 .18.08.18.18v1.952h.886c.1 0 .18.08.181.18v1.951h.886c.1 0 .18.08.18.18v.886h.887c.1 0 .18.081.18.18v.705c0 .1-.08.18-.18.181h-1.773a.18.18 0 0 1-.18-.18V15.8h-.887a.18.18 0 0 1-.18-.18V13.67h-3.2v1.952c0 .1-.08.18-.18.18h-.887v.885c0 .1-.08.181-.18.181H66.88a.18.18 0 0 1-.18-.18v-.706c0-.099.08-.18.18-.18h.887v-.886c0-.1.08-.18.18-.18h.886v-1.952c0-.1.081-.18.18-.18h.887v-1.952c0-.099.08-.18.18-.18zm-6.4 4.257c.1 0 .18.08.18.18v.705c0 .1-.08.18-.18.18h-.706a.18.18 0 0 1-.18-.18v-.705c0-.1.08-.18.18-.18zm10.667 0c.099 0 .18.08.18.18v.705c0 .1-.081.18-.18.18h-.706a.18.18 0 0 1-.181-.18v-.705c0-.1.08-.18.18-.18zm-8.534-4.257c.1 0 .18.08.18.18v.705c0 .1-.08.18-.18.18h-.886v.886c0 .1-.081.18-.181.18h-1.772a.18.18 0 0 1-.18-.18V10.65c0-.099.08-.18.18-.18zm8.533-.007c.1 0 .18.081.18.18v1.772c0 .1-.08.18-.18.18h-1.772a.18.18 0 0 1-.18-.18v-.886h-.887a.18.18 0 0 1-.18-.18v-.706c0-.099.08-.18.18-.18zM65.453 8.333c.1 0 .18.081.18.18v.706c0 .1-.08.18-.18.18h-.887v.886c0 .1-.08.18-.18.18h-.705a.18.18 0 0 1-.181-.18V8.514c0-.1.081-.181.18-.181zm13.866 0c.1 0 .181.081.181.18v1.772c0 .1-.081.18-.18.18h-.707a.18.18 0 0 1-.18-.18V9.4h-.886c-.1 0-.18-.08-.18-.18v-.705c0-.1.08-.18.18-.181zm-6.4-3.2c.1 0 .18.08.18.18V6.2h.887c.1 0 .18.081.18.18v.888h.887c.1 0 .18.08.18.18v.705c0 .1-.08.18-.18.181h-7.107a.18.18 0 0 1-.18-.18v-.707c0-.1.08-.18.18-.18h.887V6.38c0-.1.081-.18.18-.18h.886v-.887c0-.1.082-.18.181-.18z"></path><path fill="currentColor" fill-rule="evenodd" d="M107.75 8.558c-.953 0-1.814.392-2.419 1.022a3.24 3.24 0 0 0-2.369-1.027c-.524 0-1.059.192-1.471.47V8.93a.236.236 0 0 0-.238-.234h-1.329a.236.236 0 0 0-.238.234v6.633c0 .133.11.234.238.234h1.332a.236.236 0 0 0 .238-.234v-3.767a1.468 1.468 0 1 1 2.936 0v3.767c0 .133.11.234.238.234h1.338a.236.236 0 0 0 .238-.234V11.8c0-.808.671-1.468 1.506-1.468.834 0 1.506.66 1.506 1.468v3.763c0 .133.11.234.238.234h1.337a.236.236 0 0 0 .238-.234V11.8c-.001-1.794-1.489-3.242-3.319-3.242m9.965 3.562c-.508-.309-1.159-.457-1.727-.586l-.011-.002c-.412-.094-.774-.177-1.035-.3-.258-.12-.376-.258-.376-.449 0-.165.062-.31.209-.425.151-.119.4-.21.786-.233a34 34 0 0 1 1.9.053l.1.006.024.002h.008l.005.001h.006c.102 0 .195-.02.258-.085a.3.3 0 0 0 .073-.17l.001-.007.006-.038.003-.013v-.818c0-.1-.006-.19-.044-.26a.27.27 0 0 0-.19-.13h-.014l-.007-.002-.024-.002-.098-.01a12 12 0 0 0-.394-.03 27 27 0 0 0-1.618-.042h-.005c-.938.035-1.648.296-2.127.709-.48.413-.716.97-.716 1.573 0 .397.091.722.252.99.161.267.387.47.644.63.508.311 1.159.462 1.725.593l.011.003c.414.095.776.18 1.037.304.258.122.378.263.378.46 0 .163-.076.309-.26.42-.19.116-.499.194-.954.194-.517 0-1.081-.056-1.518-.112a16 16 0 0 1-.534-.077l-.153-.026-.025-.004-.016-.002-.009-.002h-.004l-.011-.003h-.011c-.093 0-.181.017-.243.08a.28.28 0 0 0-.072.16l-.001.007-.008.04-.003.014-.052.922v.003c0 .06.009.132.042.197.033.068.094.13.186.153h.003l.003.002.004-.022-.004.021h.001l.003.001.009.002.033.006q.044.009.128.022.169.028.488.067c.422.048 1.032.095 1.782.095h.006c.092 0 .841.006 1.572-.268.367-.138.737-.349 1.015-.673.282-.327.463-.763.463-1.335 0-.393-.092-.716-.253-.981a1.9 1.9 0 0 0-.647-.623m15.021-3.419c-.744 0-1.439.21-2.024.572v-3.04a.236.236 0 0 0-.238-.233h-1.333a.236.236 0 0 0-.238.234v9.332c0 .132.11.233.238.233h1.333a.236.236 0 0 0 .238-.233v-.31c.551.43 1.281.743 2.024.743 2.075 0 3.764-1.63 3.764-3.649s-1.689-3.649-3.764-3.649m0 5.536c-1.076 0-1.949-.845-1.949-1.887s.872-1.887 1.949-1.887 1.949.845 1.949 1.887-.872 1.887-1.949 1.887m-5.885-5.536h-1.337a.236.236 0 0 0-.238.234v3.858c0 .796-.67 1.448-1.506 1.448h-.023c-.836 0-1.506-.652-1.506-1.448V8.935a.236.236 0 0 0-.238-.234h-1.337a.236.236 0 0 0-.238.234v3.858c0 1.774 1.49 3.205 3.319 3.205h.023c1.828 0 3.319-1.43 3.319-3.205V8.935a.236.236 0 0 0-.238-.234m-38.345 3.42c-.508-.31-1.159-.458-1.726-.587l-.011-.002c-.413-.094-.775-.177-1.036-.3-.258-.12-.375-.258-.375-.449 0-.165.061-.31.208-.425.151-.119.4-.21.786-.233a34 34 0 0 1 1.9.053l.1.006.025.002h.007l.006.001h.005c.102 0 .195-.02.259-.085a.3.3 0 0 0 .072-.17l.001-.007.007-.038.003-.013v-.818c0-.1-.007-.19-.045-.26-.047-.088-.126-.115-.19-.13h-.014l-.006-.002-.025-.002-.097-.01a12 12 0 0 0-.394-.03 27 27 0 0 0-1.619-.042h-.005c-.937.035-1.648.296-2.126.709-.48.413-.716.97-.716 1.573 0 .397.091.722.253.99.16.267.386.47.644.63.507.311 1.158.462 1.724.593l.012.003c.413.095.776.18 1.037.304.257.122.377.263.377.46 0 .163-.076.309-.26.42-.19.116-.499.194-.954.194-.517 0-1.08-.056-1.517-.112a16 16 0 0 1-.535-.077l-.153-.026-.025-.004-.015-.002-.01-.002h-.003l-.012-.003h-.012c-.093 0-.181.017-.243.08a.3.3 0 0 0-.072.16v.007l-.009.04-.003.014-.053.921v.004c0 .06.01.132.042.196.033.068.094.13.186.153h.003l.003.002.004-.021-.004.02.003.002.01.001.033.007.128.022q.169.028.488.066c.422.048 1.032.095 1.782.095h.005c.093 0 .842.007 1.573-.268.366-.138.736-.349 1.015-.673.282-.327.463-.763.463-1.335 0-.393-.092-.715-.253-.981a1.9 1.9 0 0 0-.646-.622m9.131-3.42H96.3a.236.236 0 0 0-.237.234v3.858c0 .796-.67 1.448-1.507 1.448h-.023c-.836 0-1.506-.652-1.506-1.448V8.935a.236.236 0 0 0-.238-.234h-1.337a.236.236 0 0 0-.238.234v3.858c0 1.774 1.49 3.205 3.32 3.205h.022c1.828 0 3.32-1.43 3.32-3.205V8.935a.236.236 0 0 0-.239-.234" clip-rule="evenodd"></path></svg></div>
 </div>
-
-
-<!-- ══════════════════════════════════
-     SCREEN 1 — VERIFICATION DETAILS (IMG_5114)
-══════════════════════════════════ -->
-<div class="screen hidden details-screen" id="screenDetails">
-  <div class="topbar">
-    <button class="back-arrow" onclick="showScreen('screenStatus')">←</button>
-  </div>
-  <div class="details-body">
-    <div class="details-heading">Please select your verification details</div>
-    <div class="details-sub">Your information will only be used for identity verification</div>
-
-    <div class="field-label">Country of residence</div>
-    <div class="dropdown-row" onclick="openCountryPage('residence')">
-      <span style="font-size:1.3rem" id="residenceFlag">🇮🇳</span>
-      <span class="dropdown-val" id="residenceName">India</span>
-      <span class="dd-arrow">▼</span>
-    </div>
-
-    <div class="field-label">Nationality/Region</div>
-    <div class="dropdown-row" onclick="openCountryPage('nationality')">
-      <span class="dropdown-ph" id="nationalityDisplay">Select country/region</span>
-      <span class="dd-arrow">▼</span>
-    </div>
-  </div>
-  <div class="black-bottom">
-    <button class="orange-btn" id="detailsContinueBtn" onclick="goToResident()" disabled>Continue</button>
-  </div>
-</div>
-
-
-<!-- ══════════════════════════════════
-     SCREEN 2 — COUNTRY LIST (IMG_5115)
-══════════════════════════════════ -->
-<div class="screen hidden country-page" id="screenCountry">
-  <div class="topbar">
-    <button class="back-arrow" id="countryBackBtn" onclick="closeCountryPage()">←</button>
-    <span class="topbar-title">Choose Your Country or Region</span>
-    <span class="topbar-spacer"></span>
-  </div>
-  <div class="country-search-wrap">
-    <span class="country-search-icon">🔍</span>
-    <input class="country-search-input" id="countrySearchInput" type="text" placeholder="Search" oninput="filterCountryList(this.value)"/>
-  </div>
-  <div class="country-list-wrap" id="countryListWrap"></div>
-  <div class="alpha-index" id="alphaIndex"></div>
-</div>
-
-
-<!-- ══════════════════════════════════
-     SCREEN 3 — RESIDENT CHOICE (IMG_5116/5117)
-══════════════════════════════════ -->
-<div class="screen hidden sub-screen" id="screenResident">
-  <div class="sub-close-row">
-    <button class="sub-close" onclick="showScreen('screenDetails')">✕</button>
-  </div>
-  <div class="sub-body">
-    <div class="sub-icon-wrap">
-      <svg width="68" height="68" viewBox="0 0 68 68" fill="none">
-        <circle cx="34" cy="34" r="33" stroke="rgba(255,255,255,.15)" stroke-width="1.5"/>
-        <path d="M34 10C20.7 10 10 20.7 10 34S20.7 58 34 58 58 47.3 58 34 47.3 10 34 10zm0 4c3.3 0 6.5 3.3 8.7 8.7H25.3C27.5 17.3 30.7 14 34 14zm-16.5 4.8c1.8-2 4-3.6 6.5-4.6-1.8 2.9-3.1 6.5-3.8 10.4h-7.8c1.3-2.3 3-4.4 5.1-5.8zm33 0c2.1 1.4 3.8 3.5 5.1 5.8h-7.8c-.7-3.9-2-7.5-3.8-10.4 2.5 1 4.7 2.6 6.5 4.6zM14.3 28.7h9.1c-.3 1.7-.4 3.4-.4 5.3s.1 3.6.4 5.3h-9.1c-.5-1.7-.8-3.5-.8-5.3s.3-3.6.8-5.3zm13.1 0h13.2c.3 1.7.4 3.4.4 5.3s-.1 3.6-.4 5.3H27.4c-.3-1.7-.4-3.4-.4-5.3s.1-3.6.4-5.3zm17.2 0h9.1c.5 1.7.8 3.5.8 5.3s-.3 3.6-.8 5.3h-9.1c.3-1.7.4-3.4.4-5.3s-.1-3.6-.4-5.3zm-26.4 14.6h7.8c.7 3.9 2 7.5 3.8 10.4-2.5-1-4.7-2.6-6.5-4.6-2.1-1.4-3.8-3.5-5.1-5.8zm11.8 0h16.2c-2.2 5.4-5.4 8.7-8.7 8.7s-6.5-3.3-8.7-8.7h1.2zm20.2 0h7.8c-1.3 2.3-3 4.4-5.1 5.8-1.8 2-4 3.6-6.5 4.6 1.8-2.9 3.1-6.5 3.8-10.4z" fill="rgba(255,255,255,.35)"/>
-      </svg>
-    </div>
-    <div class="sub-heading">I'm a resident of or live in:</div>
-    <div class="radio-opt" id="resOptAll" onclick="selectResident('all')">
-      <span class="radio-opt-icon">🌍</span>
-      <span class="radio-opt-label">All countries except USA</span>
-      <div class="radio-circle" id="resCircleAll"></div>
-    </div>
-    <div class="radio-opt" id="resOptUsa" onclick="selectResident('usa')">
-      <span class="radio-opt-icon">🇺🇸</span>
-      <span class="radio-opt-label">United States of America</span>
-      <div class="radio-circle" id="resCircleUsa"></div>
-    </div>
-  </div>
-  <div class="sub-bottom" id="resPrivacyWrap">
-    <div id="resPrivacyText" class="privacy-text hidden">By selecting agree and continue I agree that I have read the <a href="#" class="privacy-link" onclick="return false">Privacy Notice</a> and I agree to the processing of my personal data, as described in <a href="#" class="privacy-link" onclick="return false">Consent</a>.</div>
-    <button class="sub-continue" id="resContinueBtn" onclick="goToSteps()" disabled>Continue</button>
-    <div class="powered-by">Powered by Sumsub</div>
-  </div>
-</div>
-
-
-<!-- ══════════════════════════════════
-     SCREEN 4 — VERIFY STEPS (IMG_5118)
-══════════════════════════════════ -->
-<div class="screen hidden sub-screen" id="screenSteps">
-  <div class="sub-close-row">
-    <button class="sub-close" onclick="showScreen('screenResident')">✕</button>
-  </div>
-  <div class="sub-body">
-    <div class="sub-heading">Verify your identity</div>
-    <div class="sub-sub" style="margin-top:-.7rem">It will only take 2 minutes</div>
-    <div class="step-item">
-      <span class="step-item-icon">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2.5"/><path d="M4 18c0-2.5 2.2-4 5-4s5 1.5 5 4" stroke-linecap="round"/><line x1="16" y1="8" x2="20" y2="8"/><line x1="16" y1="12" x2="19" y2="12"/></svg>
-      </span>
-      <div>
-        <div class="step-item-title">Identity document</div>
-        <div class="step-item-sub">Take a photo of your ID</div>
-      </div>
-    </div>
-    <div class="step-item">
-      <span class="step-item-icon">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7V5a2 2 0 012-2h2M3 17v2a2 2 0 002 2h2M17 3h2a2 2 0 012 2v2M17 21h2a2 2 0 002-2v-2"/><circle cx="12" cy="12" r="4"/><path d="M12 8v0M12 16v0" stroke-linecap="round"/></svg>
-      </span>
-      <div>
-        <div class="step-item-title">Selfie</div>
-        <div class="step-item-sub">Take a selfie</div>
-      </div>
-    </div>
-    <div style="flex:1"></div>
-    <div class="sub-id-card" onclick="toggleSumsubId()" id="subIdCard">
-      <span class="sub-id-lightning">⚡</span>
-      <div style="flex:1">
-        <div class="sub-id-title">Speed up your verification with Bitcovex ID</div>
-        <div class="sub-id-sub">Bitcovex ID allows you to re-use your securely stored data to speed up the verification process</div>
-      </div>
-      <div class="sub-checkbox" id="subIdCheckbox"></div>
-    </div>
-  </div>
-  <div class="sub-bottom">
-    <button class="sub-continue" onclick="showScreen('screenBasicInfo')">Continue</button>
-    <div class="powered-by">Powered by Sumsub</div>
-  </div>
-</div>
-
-
-<!-- ══════════════════════════════════
-     SCREEN 4b — BASIC PERSONAL INFO
-══════════════════════════════════ -->
-<div class="screen hidden sub-screen" id="screenBasicInfo">
-  <div class="sub-close-row">
-    <button class="sub-close" onclick="showScreen('screenSteps')">✕</button>
-  </div>
-  <div class="sub-body" style="padding:0 1.1rem">
-    <div style="font-size:1.25rem;font-weight:800;margin-bottom:.35rem;color:#fff">Personal Details</div>
-    <div style="font-size:.8rem;color:#6b7280;margin-bottom:1.4rem;line-height:1.5">Enter your details exactly as on your ID document</div>
-    <div class="form-group">
-      <div class="form-lbl" style="color:#aaa">First Name</div>
-      <input class="form-inp basic-inp" id="basicFirstName" type="text" placeholder="As on document" autocomplete="given-name" oninput="validateBasicForm()"/>
-    </div>
-    <div class="form-group">
-      <div class="form-lbl" style="color:#aaa">Last Name</div>
-      <input class="form-inp basic-inp" id="basicLastName" type="text" placeholder="As on document" autocomplete="family-name" oninput="validateBasicForm()"/>
-    </div>
-    <div class="form-group">
-      <div class="form-lbl" style="color:#aaa">Date of Birth</div>
-      <input class="form-inp basic-inp" id="basicDob" type="date" style="color-scheme:dark" oninput="validateBasicForm()"/>
-    </div>
-    <label style="display:flex;gap:.6rem;align-items:flex-start;cursor:pointer;margin-top:.3rem" onclick="toggleBasicConsent()">
-      <div id="basicConsentBox" style="width:20px;height:20px;border-radius:5px;border:2px solid #3a3a4a;background:transparent;flex-shrink:0;margin-top:.1rem;display:flex;align-items:center;justify-content:center;font-size:.7rem;transition:all .15s"></div>
-      <span style="font-size:.73rem;color:#6b7280;line-height:1.6">I confirm all information is genuine and consent to Bitcovex processing my data for identity verification.</span>
-    </label>
-  </div>
-  <div class="sub-bottom">
-    <button class="sub-continue" id="basicInfoContinueBtn" disabled onclick="goToDocTypeFromBasic()">Continue</button>
-    <div class="powered-by">Powered by Sumsub</div>
-  </div>
-</div>
-
-
-<!-- ══════════════════════════════════
-     SCREEN 5 — DOCUMENT TYPE (IMG_5119)
-══════════════════════════════════ -->
-<div class="screen hidden sub-screen" id="screenDocType">
-  <div class="sub-close-row">
-    <button class="sub-close" onclick="showScreen('screenBasicInfo')">✕</button>
-  </div>
-  <div class="sub-body">
-    <div class="sub-heading" style="text-align:left;font-size:1.25rem;margin-bottom:1.2rem">Select document type and issuing country</div>
-    <div class="sub-field-label">Issuing country</div>
-    <div class="sub-dropdown" onclick="openSubSheet()">
-      <span class="sub-dropdown-flag" id="issuingFlag">🇮🇳</span>
-      <span class="sub-dropdown-name" id="issuingCountryName">India</span>
-      <span class="sub-chev">▼</span>
-    </div>
-    <div class="sub-field-label">Document type</div>
-    <div class="radio-opt" onclick="selectDocType('passport')">
-      <span class="radio-opt-icon">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="2" width="14" height="20" rx="2"/><circle cx="12" cy="10" r="3"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
-      </span>
-      <span class="radio-opt-label">Passport</span>
-      <div class="radio-circle" id="dtCircle_passport"></div>
-    </div>
-    <div class="radio-opt" onclick="selectDocType('driver')">
-      <span class="radio-opt-icon">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="7" cy="16" r="1.5" fill="currentColor"/><circle cx="17" cy="16" r="1.5" fill="currentColor"/><path d="M2 10h20"/></svg>
-      </span>
-      <span class="radio-opt-label">Driver license</span>
-      <div class="radio-circle" id="dtCircle_driver"></div>
-    </div>
-    <div class="radio-opt" onclick="selectDocType('id_card')">
-      <span class="radio-opt-icon">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2.5"/><path d="M13 10h5M13 14h4"/></svg>
-      </span>
-      <span class="radio-opt-label">ID card</span>
-      <div class="radio-circle" id="dtCircle_id_card"></div>
-    </div>
-    <div class="radio-opt" onclick="selectDocType('residence')">
-      <span class="radio-opt-icon">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-      </span>
-      <span class="radio-opt-label">Residence permit</span>
-      <div class="radio-circle" id="dtCircle_residence"></div>
-    </div>
-  </div>
-  <div class="sub-bottom">
-    <button class="sub-continue" id="docTypeContinueBtn" onclick="goToDocUpload()" disabled>Continue</button>
-    <div class="powered-by">Powered by Sumsub</div>
-  </div>
-</div>
-
-
-<!-- ══════════════════════════════════
-     SCREEN 6 — UPLOAD FRONT
-══════════════════════════════════ -->
-<div class="screen hidden upload-screen" id="screenFront">
-  <div class="upload-topbar">
-    <button class="back-arrow" onclick="showScreen('screenDocType')">←</button>
-    <span class="upload-doc-label" id="docTypeLabel">Document</span>
-    <span style="width:24px"></span>
-  </div>
-  <div class="upload-steps-row">
-    <div class="ustep active" id="us1"></div>
-    <div class="ustep" id="us2"></div>
-    <div class="ustep" id="us3"></div>
-  </div>
-  <div class="upload-title" id="frontTitle">Front side</div>
-  <div class="upload-hint">Place on a flat surface in good lighting, all 4 corners visible</div>
-  <div class="upload-zone" id="frontCard">
-    <input type="file" id="frontFile" accept="image/*" onchange="handleUpload(this,'frontPreview','frontCard','frontZoneIco')"/>
-    <img id="frontPreview" class="upload-preview"/>
-    <div class="upload-zone-ico" id="frontZoneIco">📄</div>
-    <div class="upload-zone-lbl">Upload Front Side</div>
-    <div class="upload-zone-hint">Tap to take photo or upload<br>JPG, PNG — max 10 MB</div>
-  </div>
-  <div class="tips-box">
-    <div class="tips-title">📋 Tips for a good photo</div>
-    <div class="tip-item">All 4 corners must be visible</div>
-    <div class="tip-item">No glare or shadows on the document</div>
-    <div class="tip-item">Image should be sharp and in focus</div>
-  </div>
-  <div class="upload-bottom">
-    <button class="upload-next" id="frontNextBtn" onclick="goToBack()" disabled>Continue</button>
-  </div>
-</div>
-
-
-<!-- ══════════════════════════════════
-     SCREEN 7 — UPLOAD BACK
-══════════════════════════════════ -->
-<div class="screen hidden upload-screen" id="screenBack">
-  <div class="upload-topbar">
-    <button class="back-arrow" onclick="showScreen('screenFront')">←</button>
-    <span class="upload-doc-label" id="docTypeLabelBack">Document</span>
-    <span style="width:24px"></span>
-  </div>
-  <div class="upload-steps-row">
-    <div class="ustep done"></div>
-    <div class="ustep active"></div>
-    <div class="ustep"></div>
-  </div>
-  <div class="upload-title" id="backTitle">Back side</div>
-  <div class="upload-hint">Place on a flat surface in good lighting, all 4 corners visible</div>
-  <div class="upload-zone" id="backCard">
-    <input type="file" id="backFile" accept="image/*" onchange="handleUpload(this,'backPreview','backCard','backZoneIco')"/>
-    <img id="backPreview" class="upload-preview"/>
-    <div class="upload-zone-ico" id="backZoneIco">📄</div>
-    <div class="upload-zone-lbl">Upload Back Side</div>
-    <div class="upload-zone-hint">Tap to take photo or upload<br>JPG, PNG — max 10 MB</div>
-  </div>
-  <div class="tips-box">
-    <div class="tips-title">📋 Tips for a good photo</div>
-    <div class="tip-item">All 4 corners must be visible</div>
-    <div class="tip-item">No glare or shadows on the document</div>
-    <div class="tip-item">Image should be sharp and in focus</div>
-  </div>
-  <div class="upload-bottom">
-    <button class="upload-next" id="backNextBtn" onclick="goToSelfie()" disabled>Continue</button>
-  </div>
-</div>
-
-
-<!-- ══════════════════════════════════
-     SCREEN 8 — SELFIE
-══════════════════════════════════ -->
-<div class="screen hidden upload-screen" id="screenSelfie">
-  <div class="upload-topbar">
-    <button class="back-arrow" onclick="showScreen('screenBack')">←</button>
-    <span class="upload-doc-label">Selfie</span>
-    <span style="width:24px"></span>
-  </div>
-  <div class="upload-steps-row">
-    <div class="ustep done"></div>
-    <div class="ustep done"></div>
-    <div class="ustep active"></div>
-  </div>
-  <div class="upload-title">Take a Selfie</div>
-  <div class="upload-hint">Hold your document next to your face, clearly visible</div>
-  <div class="selfie-card">
-    <div class="selfie-circle" id="selfiePreviewWrap"><span id="selfieIcon">🤳</span></div>
-    <input type="file" id="selfieFile" accept="image/*" capture="user" onchange="handleSelfie(this)" style="display:none"/>
-    <button class="selfie-take-btn" onclick="document.getElementById('selfieFile').click()">Take Selfie</button>
-    <div class="selfie-rule"><span class="selfie-rule-ico">💡</span>Good lighting on your face</div>
-    <div class="selfie-rule"><span class="selfie-rule-ico">😐</span>Neutral expression, eyes open</div>
-    <div class="selfie-rule"><span class="selfie-rule-ico">🚫</span>No glasses, hat or face covering</div>
-    <div class="selfie-rule"><span class="selfie-rule-ico">🪪</span>Hold your ID clearly visible</div>
-  </div>
-  <div class="upload-bottom">
-    <button class="upload-next" id="selfieNextBtn" onclick="submitKyc()" disabled>Submit Verification</button>
-  </div>
-</div>
-
-
-<!-- ══════════════════════════════════
-     SCREEN 9 — PERSONAL INFO (legacy, hidden in flow)
-══════════════════════════════════ -->
-<div class="screen hidden upload-screen" id="screenSubmit">
-  <div class="upload-topbar">
-    <button class="back-arrow" onclick="showScreen('screenSelfie')">←</button>
-    <span class="upload-doc-label">Profile Details</span>
-    <span style="width:24px"></span>
-  </div>
-  <div class="upload-steps-row">
-    <div class="ustep done"></div>
-    <div class="ustep done"></div>
-    <div class="ustep done"></div>
-  </div>
-  <div style="padding:0 1rem;flex:1">
-    <div style="font-size:1.05rem;font-weight:800;margin-bottom:.3rem">Personal Information</div>
-    <div style="font-size:.74rem;color:#666;margin-bottom:1rem">Verify details as shown on your document</div>
-    <div class="form-group">
-      <div class="form-lbl">First Name</div>
-      <input class="form-inp" id="subFirstName" type="text" placeholder="As on document"/>
-    </div>
-    <div class="form-group">
-      <div class="form-lbl">Last Name</div>
-      <input class="form-inp" id="subLastName" type="text" placeholder="As on document"/>
-    </div>
-    <div class="form-group">
-      <div class="form-lbl">Date of Birth</div>
-      <input class="form-inp" id="subDob" type="date" style="color-scheme:dark"/>
-    </div>
-    <div class="form-group" id="aadhaarNumField">
-      <div class="form-lbl">Aadhaar Number</div>
-      <input class="form-inp" id="subAadhaar" type="text" inputmode="numeric" maxlength="14" placeholder="XXXX XXXX XXXX" oninput="fmtAadhaar(this)"/>
-    </div>
-    <label style="display:flex;gap:.6rem;align-items:flex-start;cursor:pointer;margin-top:.3rem">
-      <input type="checkbox" id="consentCheck" style="width:18px;height:18px;flex-shrink:0;margin-top:.1rem;accent-color:#F5A524"/>
-      <span style="font-size:.73rem;color:#666;line-height:1.6">I confirm all information and documents are genuine. I consent to Bitcovex processing my data for identity verification.</span>
-    </label>
-  </div>
-  <div class="upload-bottom" style="padding-top:.5rem">
-    <button class="upload-next" id="finalSubmitBtn" onclick="submitKyc()">Submit Verification</button>
-  </div>
-</div>
-
-
-<!-- ══════════════════════════════════
-     SCREEN 10 — PENDING
-══════════════════════════════════ -->
-<div class="screen hidden result-screen" id="screenPending">
-  <div class="topbar">
-    <button class="back-arrow" onclick="history.back()">←</button>
-    <span class="topbar-title">Verification Status</span>
-    <span class="topbar-spacer"></span>
-  </div>
-  <div style="display:flex;flex-direction:column;align-items:center;padding:2.5rem 1.5rem 1.5rem;gap:.8rem;text-align:center">
-    <div style="width:84px;height:84px;border-radius:50%;background:rgba(52,152,219,.1);border:2px solid rgba(52,152,219,.2);display:flex;align-items:center;justify-content:center;font-size:2.7rem">⏳</div>
-    <div style="font-size:1.3rem;font-weight:800">Documents Submitted</div>
-    <div style="font-size:.85rem;color:#ddd;line-height:1.6;max-width:270px;font-weight:600">We will review within 24 to 48 hours</div>
-    <div style="font-size:.78rem;color:#555;line-height:1.6;max-width:250px">You'll receive a notification once your identity has been verified.</div>
-  </div>
-  <div style="margin:0 1rem;background:#111;border:1px solid rgba(52,152,219,.15);border-radius:16px;padding:1.1rem 1rem">
-    <div style="font-size:.72rem;font-weight:700;color:#3498db;margin-bottom:.85rem">⏱ Review Timeline</div>
-    <div style="display:flex;align-items:flex-start;gap:.85rem">
-      <div class="timeline-dot" style="background:rgba(0,184,151,.12);border:1px solid rgba(0,184,151,.2);color:#00b897;font-size:.75rem">✓</div>
-      <div><div style="font-size:.87rem;font-weight:700">Documents Submitted</div><div style="font-size:.72rem;color:#555;margin-top:.1rem">Received and queued</div></div>
-    </div>
-    <div class="tl-connector"></div>
-    <div style="display:flex;align-items:flex-start;gap:.85rem">
-      <div class="timeline-dot" style="background:rgba(52,152,219,.12);border:1px solid rgba(52,152,219,.2);font-size:.85rem">⏳</div>
-      <div><div style="font-size:.87rem;font-weight:700;color:#3498db">Identity Verification</div><div style="font-size:.72rem;color:#3498db;margin-top:.1rem">In progress — 24 to 48 hours</div></div>
-    </div>
-    <div class="tl-connector"></div>
-    <div style="display:flex;align-items:flex-start;gap:.85rem;opacity:.3">
-      <div class="timeline-dot" style="background:#1a1a1a;font-size:.85rem">🏆</div>
-      <div><div style="font-size:.87rem;font-weight:700">Verification Complete</div><div style="font-size:.72rem;color:#555;margin-top:.1rem">Full access unlocked</div></div>
-    </div>
-  </div>
-  <div style="flex:1"></div>
-  <div class="black-bottom">
-    <button class="orange-btn" onclick="history.back()" style="background:#1c1c1c;color:#ccc">Back to Home</button>
-  </div>
-</div>
-
-
-<!-- ══════════════════════════════════
-     SCREEN 11 — VERIFIED (premium)
-══════════════════════════════════ -->
-<div class="screen hidden" id="screenVerified" style="background:#000;min-height:100vh;display:flex;flex-direction:column;overflow:hidden">
-  <!-- shimmer top bar -->
-  <div style="height:3px;background:linear-gradient(90deg,#00b897,#00d4a8,#F5A524,#00b897);background-size:200% 100%;animation:shimmerBar 2.5s linear infinite"></div>
-  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem 1.5rem;gap:0;text-align:center">
-    <!-- badge ring -->
-    <div style="position:relative;width:110px;height:110px;margin-bottom:1.4rem">
-      <div style="position:absolute;inset:0;border-radius:50%;border:2px solid #00b89744;animation:pulseRing 2s ease-in-out infinite"></div>
-      <div style="position:absolute;inset:8px;border-radius:50%;background:linear-gradient(135deg,#00b897,#00d4a8);box-shadow:0 0 30px #00b89755,0 0 60px #00b89722;display:flex;align-items:center;justify-content:center">
-        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-      </div>
-    </div>
-
-    <div style="font-size:1.5rem;font-weight:800;letter-spacing:-.01em;margin-bottom:.35rem">Identity Verified</div>
-    <!-- level badge -->
-    <div style="display:inline-flex;align-items:center;gap:.5rem;background:linear-gradient(135deg,#0d2518,#102818);border:1px solid #00b89744;border-radius:20px;padding:.35rem .9rem;margin-bottom:1.4rem">
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="#F5A524"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-      <span style="font-size:.72rem;font-weight:700;color:#00b897;letter-spacing:.06em">LEVEL 1 VERIFIED</span>
-    </div>
-
-    <div style="font-size:.82rem;color:#555;line-height:1.65;max-width:240px;margin-bottom:1.6rem">Your identity has been confirmed. Full trading access is now unlocked.</div>
-
-    <!-- benefits card -->
-    <div style="background:#0d0d0d;border:1px solid #1a1a1a;border-radius:18px;padding:1.1rem 1.2rem;width:100%;max-width:320px;margin-bottom:1.4rem">
-      <div style="font-size:.68rem;font-weight:700;color:#00b897;letter-spacing:.1em;margin-bottom:.9rem">✦ BENEFITS UNLOCKED</div>
-      <div style="display:flex;flex-direction:column;gap:.65rem">
-        <div style="display:flex;align-items:center;gap:.75rem">
-          <div style="width:32px;height:32px;border-radius:9px;background:#00b89714;display:flex;align-items:center;justify-content:center;flex-shrink:0">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#00b897" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
-          </div>
-          <div style="flex:1;text-align:left">
-            <div style="font-size:.83rem;font-weight:600">Unlimited P2P Trading</div>
-            <div style="font-size:.7rem;color:#555">Buy & sell with no volume cap</div>
-          </div>
-          <div style="color:#00b897;font-size:.8rem">✓</div>
-        </div>
-        <div style="display:flex;align-items:center;gap:.75rem">
-          <div style="width:32px;height:32px;border-radius:9px;background:#F5A52414;display:flex;align-items:center;justify-content:center;flex-shrink:0">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#F5A524" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
-          </div>
-          <div style="flex:1;text-align:left">
-            <div style="font-size:.83rem;font-weight:600">Withdraw up to 5 BTC / Day</div>
-            <div style="font-size:.7rem;color:#555">10× higher than unverified</div>
-          </div>
-          <div style="color:#00b897;font-size:.8rem">✓</div>
-        </div>
-        <div style="display:flex;align-items:center;gap:.75rem">
-          <div style="width:32px;height:32px;border-radius:9px;background:#2563eb14;display:flex;align-items:center;justify-content:center;flex-shrink:0">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2"><path d="M22 16.92V19a2 2 0 01-2.18 2A19.79 19.79 0 013 5.18 2 2 0 015 3h2.09a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L8.09 10.91A16 16 0 0013.09 15.91l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0121.28 17z"/></svg>
-          </div>
-          <div style="flex:1;text-align:left">
-            <div style="font-size:.83rem;font-weight:600">Priority Support</div>
-            <div style="font-size:.7rem;color:#555">Dedicated verified user queue</div>
-          </div>
-          <div style="color:#00b897;font-size:.8rem">✓</div>
-        </div>
-      </div>
-    </div>
-
-    <button onclick="history.back()" style="width:100%;max-width:320px;background:linear-gradient(135deg,#00b897,#00c9a0);border:none;border-radius:50px;padding:.95rem;font-size:1rem;font-weight:700;color:#fff;cursor:pointer;box-shadow:0 4px 20px #00b89744">Start Trading →</button>
-  </div>
-
-  <style>
-    @keyframes shimmerBar { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
-    @keyframes pulseRing { 0%,100%{transform:scale(1);opacity:.6} 50%{transform:scale(1.12);opacity:1} }
-  </style>
-</div>
-
-
-<!-- Sub-screen country sheet -->
-<div class="sht-overlay hidden" id="subSheet" onclick="closeSubSheet(event)">
-  <div class="sht-box" onclick="event.stopPropagation()">
-    <div class="sht-handle"></div>
-    <div class="sht-head">
-      <span class="sht-title">Select Country</span>
-      <button class="sht-close" onclick="closeSubSheet()">✕</button>
-    </div>
-    <input class="sht-search" id="subSheetSearch" type="text" placeholder="Search…" oninput="filterSubSheet(this.value)"/>
-    <div class="sht-list" id="subSheetList"></div>
-  </div>
-</div>
-
-<div class="toast" id="toast"></div>
 
 <script>
-/* ── Data ── */
-var _residence = {flag:'🇮🇳', name:'India'};
-var _nationality = null;
-var _residentChoice = null;
-var _selectedDocType = null;
-var _issuingCountry = {flag:'🇮🇳', name:'India'};
-var _countryFor = ''; // 'residence'|'nationality'|'status'
-
-var COUNTRIES = [
-  {f:'🇮🇳',n:'India'},{f:'🇺🇸',n:'United States'},{f:'🇬🇧',n:'United Kingdom'},
-  {f:'🇦🇪',n:'UAE'},{f:'🇸🇬',n:'Singapore'},{f:'🇩🇪',n:'Germany'},
-  {f:'🇫🇷',n:'France'},{f:'🇦🇺',n:'Australia'},{f:'🇨🇦',n:'Canada'},
-  {f:'🇳🇬',n:'Nigeria'},{f:'🇵🇰',n:'Pakistan'},{f:'🇧🇩',n:'Bangladesh'},
-  {f:'🇨🇳',n:'China'},{f:'🇯🇵',n:'Japan'},{f:'🇰🇷',n:'South Korea'},
-  {f:'🇧🇷',n:'Brazil'},{f:'🇲🇽',n:'Mexico'},{f:'🇮🇩',n:'Indonesia'},
-  {f:'🇵🇭',n:'Philippines'},{f:'🇹🇭',n:'Thailand'},{f:'🇻🇳',n:'Vietnam'},
-  {f:'🇲🇾',n:'Malaysia'},{f:'🇿🇦',n:'South Africa'},{f:'🇪🇬',n:'Egypt'},
-  {f:'🇸🇦',n:'Saudi Arabia'},{f:'🇹🇷',n:'Turkey'},{f:'🇮🇱',n:'Israel'},
-  {f:'🇮🇹',n:'Italy'},{f:'🇪🇸',n:'Spain'},{f:'🇵🇹',n:'Portugal'},
-  {f:'🇳🇱',n:'Netherlands'},{f:'🇨🇭',n:'Switzerland'},{f:'🇸🇪',n:'Sweden'},
-  {f:'🇳🇴',n:'Norway'},{f:'🇩🇰',n:'Denmark'},{f:'🇵🇱',n:'Poland'},
-  {f:'🇷🇺',n:'Russia'},{f:'🇺🇦',n:'Ukraine'},{f:'🇦🇫',n:'Afghanistan'},
-  {f:'🇦🇱',n:'Albania'},{f:'🇩🇿',n:'Algeria'},{f:'🇦🇴',n:'Angola'},
-  {f:'🇦🇷',n:'Argentina'},{f:'🇦🇲',n:'Armenia'},{f:'🇦🇹',n:'Austria'},
-  {f:'🇦🇿',n:'Azerbaijan'},{f:'🇧🇭',n:'Bahrain'},{f:'🇧🇾',n:'Belarus'},
-  {f:'🇧🇪',n:'Belgium'},{f:'🇧🇴',n:'Bolivia'},{f:'🇨🇱',n:'Chile'},
-  {f:'🇨🇴',n:'Colombia'},{f:'🇭🇷',n:'Croatia'},{f:'🇨🇾',n:'Cyprus'},
-  {f:'🇨🇿',n:'Czech Republic'},{f:'🇪🇨',n:'Ecuador'},{f:'🇪🇹',n:'Ethiopia'},
-  {f:'🇫🇮',n:'Finland'},{f:'🇬🇪',n:'Georgia'},{f:'🇬🇭',n:'Ghana'},
-  {f:'🇬🇷',n:'Greece'},{f:'🇭🇰',n:'Hong Kong'},{f:'🇭🇺',n:'Hungary'},
-  {f:'🇮🇸',n:'Iceland'},{f:'🇮🇷',n:'Iran'},{f:'🇮🇶',n:'Iraq'},
-  {f:'🇯🇴',n:'Jordan'},{f:'🇰🇿',n:'Kazakhstan'},{f:'🇰🇪',n:'Kenya'},
-  {f:'🇰🇼',n:'Kuwait'},{f:'🇱🇻',n:'Latvia'},{f:'🇱🇧',n:'Lebanon'},
-  {f:'🇱🇹',n:'Lithuania'},{f:'🇲🇦',n:'Morocco'},{f:'🇲🇲',n:'Myanmar'},
-  {f:'🇳🇵',n:'Nepal'},{f:'🇳🇿',n:'New Zealand'},{f:'🇳🇬',n:'Nigeria'},
-  {f:'🇴🇲',n:'Oman'},{f:'🇵🇦',n:'Panama'},{f:'🇵🇾',n:'Paraguay'},
-  {f:'🇵🇪',n:'Peru'},{f:'🇶🇦',n:'Qatar'},{f:'🇷🇴',n:'Romania'},
-  {f:'🇷🇼',n:'Rwanda'},{f:'🇷🇸',n:'Serbia'},{f:'🇸🇰',n:'Slovakia'},
-  {f:'🇱🇰',n:'Sri Lanka'},{f:'🇹🇼',n:'Taiwan'},{f:'🇹🇿',n:'Tanzania'},
-  {f:'🇺🇬',n:'Uganda'},{f:'🇺🇿',n:'Uzbekistan'},{f:'🇻🇪',n:'Venezuela'},
-  {f:'🇾🇪',n:'Yemen'},{f:'🇿🇲',n:'Zambia'},{f:'🇿🇼',n:'Zimbabwe'}
-];
-
-/* ── Screen nav ── */
-function showScreen(id){
-  document.querySelectorAll('.screen').forEach(function(s){s.classList.add('hidden');});
-  document.getElementById(id).classList.remove('hidden');
-  window.scrollTo(0,0);
-}
-
-function showToast(msg,color){
-  var t=document.getElementById('toast');
-  t.textContent=msg; t.style.background=color||'#1a1a1a';
-  t.classList.add('show');
-  setTimeout(function(){t.classList.remove('show');},2800);
-}
-
-/* ── Country page (full screen, IMG_5115) ── */
-var _countryListData = [];
-
-function openCountryPage(forField){
-  _countryFor = forField;
-  document.getElementById('countrySearchInput').value='';
-  renderCountryList(COUNTRIES);
-  showScreen('screenCountry');
-  setTimeout(function(){document.getElementById('countrySearchInput').focus();},300);
-}
-
-function closeCountryPage(){
-  if(_countryFor==='residence') showScreen('screenDetails');
-  else if(_countryFor==='nationality') showScreen('screenDetails');
-  else showScreen('screenStatus');
-}
-
-function renderCountryList(list){
-  var wrap=document.getElementById('countryListWrap');
-  var alphaEl=document.getElementById('alphaIndex');
-  var html='';
-  var letters={};
-  // Location / current
-  var curFlag=_countryFor==='residence'?_residence.flag:(_nationality?_nationality.flag:'🇮🇳');
-  var curName=_countryFor==='residence'?_residence.name:(_nationality?_nationality.name:'India');
-  html+='<div class="alpha-section-label">Location</div>';
-  html+='<div class="country-list-item" onclick="selectCountryItem(\''+curFlag+'\',\''+curName+'\')">';
-  html+='<div class="flag-lg">'+curFlag+'</div><div class="country-list-name">'+curName+'</div></div>';
-
-  // Alphabetical
-  list.forEach(function(c){
-    var letter=c.n[0].toUpperCase();
-    if(!letters[letter]){
-      letters[letter]=true;
-      html+='<div class="alpha-section-label" id="alpha_'+letter+'">'+letter+'</div>';
-    }
-    html+='<div class="country-list-item" onclick="selectCountryItem(\''+c.f.replace(/'/g,"\\'")+ '\',\''+c.n.replace(/'/g,"\\'")+'\')"><div class="flag-lg">'+c.f+'</div><div class="country-list-name">'+c.n+'</div></div>';
-  });
-  wrap.innerHTML=html;
-
-  // Alpha sidebar
-  var alphaHtml='';
-  '#ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(function(l){
-    alphaHtml+='<a onclick="scrollToAlpha(\''+l+'\')">'+(l==='#'?'#':l)+'</a>';
-  });
-  alphaEl.innerHTML=alphaHtml;
-}
-
-function filterCountryList(q){
-  var filtered=q?COUNTRIES.filter(function(c){return c.n.toLowerCase().includes(q.toLowerCase());}):COUNTRIES;
-  renderCountryList(filtered);
-}
-
-function scrollToAlpha(l){
-  var el=document.getElementById('alpha_'+l);
-  if(el) el.scrollIntoView({behavior:'smooth'});
-}
-
-function selectCountryItem(flag,name){
-  if(_countryFor==='residence'){
-    _residence={flag:flag,name:name};
-    document.getElementById('residenceFlag').textContent=flag;
-    document.getElementById('residenceName').textContent=name;
-  } else if(_countryFor==='nationality'){
-    _nationality={flag:flag,name:name};
-    document.getElementById('nationalityDisplay').textContent=name;
-    document.getElementById('nationalityDisplay').className='dropdown-val';
-  } else if(_countryFor==='status'){
-    document.getElementById('statusFlag').textContent=flag;
-    document.getElementById('statusCountryName').textContent=name;
-  }
-  // Update continue btn on details screen
-  if(_nationality){
-    document.getElementById('detailsContinueBtn').disabled=false;
-  }
-  closeCountryPage();
-}
-
-/* ── Resident choice (IMG_5116/5117) ── */
-function selectResident(val){
-  _residentChoice=val;
-  document.getElementById('resCircleAll').className='radio-circle'+(val==='all'?' on':'');
-  document.getElementById('resCircleUsa').className='radio-circle'+(val==='usa'?' on':'');
-  document.getElementById('resContinueBtn').disabled=false;
-  // Show privacy text when USA selected
-  var ptxt=document.getElementById('resPrivacyText');
-  ptxt.classList.toggle('hidden', val!=='usa');
-}
-
-function goToResident(){
-  _residentChoice=null;
-  document.getElementById('resCircleAll').className='radio-circle';
-  document.getElementById('resCircleUsa').className='radio-circle';
-  document.getElementById('resContinueBtn').disabled=true;
-  document.getElementById('resPrivacyText').classList.add('hidden');
-  showScreen('screenResident');
-}
-
-function goToSteps(){ showScreen('screenSteps'); }
-
-/* ── Basic info screen ── */
-var _basicConsent=false;
-function toggleBasicConsent(){
-  _basicConsent=!_basicConsent;
-  var box=document.getElementById('basicConsentBox');
-  box.style.background=_basicConsent?'#F5A524':'transparent';
-  box.style.borderColor=_basicConsent?'#F5A524':'#3a3a4a';
-  box.textContent=_basicConsent?'✓':'';
-  validateBasicForm();
-}
-function validateBasicForm(){
-  var fn=document.getElementById('basicFirstName').value.trim();
-  var ln=document.getElementById('basicLastName').value.trim();
-  var dob=document.getElementById('basicDob').value;
-  var ok=fn&&ln&&dob&&_basicConsent;
-  document.getElementById('basicInfoContinueBtn').disabled=!ok;
-}
-function goToDocTypeFromBasic(){
-  var fn=document.getElementById('basicFirstName').value.trim();
-  var ln=document.getElementById('basicLastName').value.trim();
-  var dob=document.getElementById('basicDob').value;
-  if(!fn){showToast('Enter your first name','#f6465d');return;}
-  if(!ln){showToast('Enter your last name','#f6465d');return;}
-  if(!dob){showToast('Enter your date of birth','#f6465d');return;}
-  if(!_basicConsent){showToast('Please accept the consent declaration','#f6465d');return;}
-  showScreen('screenDocType');
-}
-
-/* ── Sumsub ID checkbox toggle ── */
-var _subIdChecked=false;
-function toggleSumsubId(){
-  _subIdChecked=!_subIdChecked;
-  var cb=document.getElementById('subIdCheckbox');
-  cb.className='sub-checkbox'+(_subIdChecked?' on':'');
-  cb.textContent=_subIdChecked?'✓':'';
-}
-
-/* ── Document type ── */
-function selectDocType(type){
-  _selectedDocType=type;
-  ['passport','driver','id_card','residence'].forEach(function(t){
-    document.getElementById('dtCircle_'+t).className='radio-circle'+(t===type?' on':'');
-  });
-  document.getElementById('docTypeContinueBtn').disabled=false;
-}
-
-function goToDocUpload(){
-  var labels={passport:'Passport',driver:'Driver License',id_card:'ID Card',residence:'Residence Permit'};
-  var lbl=labels[_selectedDocType]||'Document';
-  document.getElementById('docTypeLabel').textContent=lbl;
-  document.getElementById('docTypeLabelBack').textContent=lbl;
-  document.getElementById('frontTitle').textContent='Front of '+lbl;
-  document.getElementById('backTitle').textContent='Back of '+lbl;
-  document.getElementById('aadhaarNumField').style.display='none';
-  showScreen('screenFront');
-}
-
-/* ── Sub sheet (issuing country in doc type screen) ── */
-function openSubSheet(){
-  var list=document.getElementById('subSheetList');
-  renderSubSheetList(COUNTRIES);
-  document.getElementById('subSheet').classList.remove('hidden');
-  document.getElementById('subSheetSearch').value='';
-}
-function closeSubSheet(e){
-  if(!e||e.target.id==='subSheet') document.getElementById('subSheet').classList.add('hidden');
-}
-function renderSubSheetList(list){
-  var html='';
-  list.forEach(function(c){
-    var chk=c.n===_issuingCountry.name?'<span class="sht-chk">✓</span>':'';
-    html+='<div class="sht-item" onclick="selectIssuingCountry(\''+c.f+'\',\''+c.n.replace(/'/g,"\\'")+'\')"><span style="font-size:1.2rem">'+c.f+'</span><span style="flex:1;font-size:.88rem;font-weight:500">'+c.n+'</span>'+chk+'</div>';
-  });
-  document.getElementById('subSheetList').innerHTML=html;
-}
-function filterSubSheet(q){
-  var filtered=q?COUNTRIES.filter(function(c){return c.n.toLowerCase().includes(q.toLowerCase());}):COUNTRIES;
-  renderSubSheetList(filtered);
-}
-function selectIssuingCountry(flag,name){
-  _issuingCountry={flag:flag,name:name};
-  document.getElementById('issuingFlag').textContent=flag;
-  document.getElementById('issuingCountryName').textContent=name;
-  document.getElementById('subSheet').classList.add('hidden');
-}
-
-/* ── Upload handlers ── */
-function handleUpload(input,previewId,cardId,iconId){
-  var file=input.files[0];
-  if(!file) return;
-  if(file.size>10*1024*1024){showToast('File too large — max 10 MB','#f6465d');input.value='';return;}
-  var reader=new FileReader();
-  reader.onload=function(e){
-    var img=document.getElementById(previewId);
-    img.src=e.target.result; img.style.display='block';
-    var card=document.getElementById(cardId);
-    card.classList.add('has-img');
-    document.getElementById(iconId).style.display='none';
-    var lbl=card.querySelector('.upload-zone-lbl');
-    var hint=card.querySelector('.upload-zone-hint');
-    if(lbl) lbl.style.display='none';
-    if(hint) hint.style.display='none';
-    var btnMap={frontCard:'frontNextBtn',backCard:'backNextBtn'};
-    if(btnMap[cardId]) document.getElementById(btnMap[cardId]).disabled=false;
-  };
-  reader.readAsDataURL(file);
-}
-function handleSelfie(input){
-  var file=input.files[0];
-  if(!file) return;
-  if(file.size>10*1024*1024){showToast('File too large','#f6465d');return;}
-  var reader=new FileReader();
-  reader.onload=function(e){
-    var wrap=document.getElementById('selfiePreviewWrap');
-    wrap.innerHTML='<img src="'+e.target.result+'" style="width:100%;height:100%;object-fit:cover;border-radius:50%"/>';
-    document.getElementById('selfieNextBtn').disabled=false;
-  };
-  reader.readAsDataURL(file);
-}
-function goToBack(){
-  if(!document.getElementById('frontFile').files[0]){showToast('Please upload front of document','#f6465d');return;}
-  showScreen('screenBack');
-}
-function goToSelfie(){
-  if(!document.getElementById('backFile').files[0]){showToast('Please upload back of document','#f6465d');return;}
-  showScreen('screenSelfie');
-}
-function goToSubmit(){
-  if(!document.getElementById('selfieFile').files[0]){showToast('Please take a selfie','#f6465d');return;}
-  showScreen('screenSubmit');
-}
-function fmtAadhaar(el){
-  var v=el.value.replace(/\D/g,'');
-  el.value=v.replace(/(\d{4})(\d{0,4})(\d{0,4})/,function(m,a,b,c){return [a,b,c].filter(Boolean).join(' ');});
-}
-
-/* ── Submit KYC ── */
-function submitKyc(){
-  // Read personal info from screenBasicInfo (filled earlier in the flow)
-  var firstName=document.getElementById('basicFirstName').value.trim();
-  var lastName=document.getElementById('basicLastName').value.trim();
-  var dob=document.getElementById('basicDob').value;
-  if(!firstName||!lastName||!dob){showToast('Please complete personal details first','#f6465d');showScreen('screenBasicInfo');return;}
-
-  // Also check selfie is uploaded
-  if(!document.getElementById('selfieFile').files[0]){showToast('Please take a selfie','#f6465d');return;}
-
-  var btn=document.getElementById('selfieNextBtn');
-  btn.disabled=true; btn.textContent='Uploading…';
-  var token=localStorage.getItem('bitcovex_token')||'';
-
-  // Read all image files as base64 data URLs, then submit as JSON
-  function fileToDataUrl(file){
-    return new Promise(function(res){
-      if(!file){res(null);return;}
-      var r=new FileReader();
-      r.onload=function(e){res(e.target.result);};
-      r.readAsDataURL(file);
-    });
-  }
-  var frontFile=document.getElementById('frontFile').files[0];
-  var backFile=document.getElementById('backFile').files[0];
-  var selfieFile=document.getElementById('selfieFile').files[0];
-
-  Promise.all([fileToDataUrl(frontFile),fileToDataUrl(backFile),fileToDataUrl(selfieFile)])
-  .then(function(images){
-    btn.textContent='Submitting…';
-    return fetch('/api/p2p/kyc/submit',{
-      method:'POST',credentials:'include',
-      headers:Object.assign({'Content-Type':'application/json'},token?{'Authorization':'Bearer '+token}:{}),
-      body:JSON.stringify({
-        consent:true,
-        firstName:firstName,lastName:lastName,dateOfBirth:dob,
-        country:_issuingCountry.name,idType:_selectedDocType||'id_card',
-        aadhaarNumber:'000000000000',
-        aadhaarFrontImage:images[0]||null,
-        aadhaarBackImage:images[1]||null,
-        selfieImage:images[2]||null
-      })
-    });
-  })
-  .then(function(r){return r.json();})
-  .then(function(d){
-    btn.disabled=false; btn.textContent='Submit Verification';
-    // Always show pending screen after submission — admin must review before verified
-    if(d&&(d.message||'').toLowerCase().includes('already verified')){
-      showScreen('screenVerified');
-    } else if(d&&String(d.message||'').toLowerCase().includes('error')){
-      showToast(d.message||'Submission failed. Try again.','#f6465d');
-    } else if(d&&String(d.message||'').toLowerCase().includes('invalid')){
-      showToast(d.message,'#f6465d');
-    } else {
-      showScreen('screenPending');
-    }
-  })
-  .catch(function(){btn.disabled=false;btn.textContent='Submit Verification';showToast('Network error. Try again.','#f6465d');});
-}
-
-/* ── Check KYC status on load ── */
 (function(){
-  showScreen('screenStatus');
-  var token=localStorage.getItem('bitcovex_token')||'';
-  fetch('/api/p2p/kyc/status',{credentials:'include',headers:token?{'Authorization':'Bearer '+token}:{}})
-  .then(function(r){return r.ok?r.json():null;})
-  .then(function(data){
-    if(!data||!data.kyc) return;
-    var s=(data.kyc.status||'').toUpperCase();
-    var badge=document.getElementById('statusBadge');
-    var verifyWrap=document.getElementById('statusVerifyWrap');
-    if(s==='VERIFIED'){
-      badge.className='verified-badge'; badge.textContent='Verified ✓';
-      verifyWrap.innerHTML='<button class="verify-btn" style="background:#00b897;cursor:default">✓ Verified</button>';
-      document.getElementById('withdrawLimit').textContent='5 BTC / D';
-      setTimeout(function(){showScreen('screenVerified');},300);
-    } else if(s==='PENDING'||s==='SUBMITTED'||s==='UNDER_REVIEW'||s==='PENDING_REVIEW'){
-      badge.className='pending-badge'; badge.textContent='⏳ Under Review';
-      verifyWrap.innerHTML='<button class="verify-btn" style="background:#2563eb;cursor:default;font-size:.78rem" onclick="showScreen(\'screenPending\')">Under Review</button>';
-      // Auto-show pending screen
-      setTimeout(function(){showScreen('screenPending');},300);
-    } else if(s==='REJECTED'||s==='FAILED'){
-      badge.className='not-verified'; badge.textContent='✕ Rejected';
-      verifyWrap.innerHTML='<button class="verify-btn" onclick="showScreen(\'screenDetails\')">Re-submit</button>';
+  var CODES='AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
+  var DOCS=[['DRIVERS',"Driver's license"],['AADHAAR','Aadhaar card'],['PAN','PAN Card'],['VOTER','Voter card'],['RESIDENCE_PERMIT','Residence permit'],['PASSPORT','Passport']];
+  var dn; try{ dn=new Intl.DisplayNames(['en'],{type:'region'}); }catch(e){ dn=null; }
+  var COUNTRIES=CODES.map(function(c){ var n=c; try{ n=dn?dn.of(c):c; }catch(e){} return {c:c,n:n}; }).filter(function(x){return x.n&&x.n!==x.c;}).sort(function(a,b){return a.n.localeCompare(b.n);});
+  function cname(c){ for(var i=0;i<COUNTRIES.length;i++) if(COUNTRIES[i].c===c) return COUNTRIES[i].n; return c; }
+  function emoji(c){ return c.toUpperCase().replace(/./g,function(ch){return String.fromCodePoint(0x1F1E6+ch.charCodeAt(0)-65);}); }
+  function flag(c){ return '<img class="flag" alt="" src="https://flagcdn.com/48x36/'+c.toLowerCase()+'.png" onerror="this.outerHTML=\'<span>'+emoji(c)+'</span>\'">'; }
+  var $=function(id){return document.getElementById(id);};
+  var D={first:'',middle:'',last:'',nat:'IN',dob:'',iss:'IN',doc:'',front:null,back:null,addr:null};
+  var S={id:'NOT_SUBMITTED',idWhy:'',ad:'none',adWhy:'',loggedIn:true};
+  var page='hub', prev='hub', pickFor=null, busy=false;
+
+  function token(){ try{return localStorage.getItem('bitcovex_token')||'';}catch(e){return '';} }
+  function api(path,opts){
+    opts=opts||{}; var h={'Content-Type':'application/json'}; var t=token(); if(t) h['Authorization']='Bearer '+t;
+    return fetch(path,{method:opts.method||'GET',credentials:'include',headers:h,body:opts.body?JSON.stringify(opts.body):undefined})
+      .then(function(r){ return r.json().catch(function(){return {};}).then(function(d){ return {ok:r.ok,status:r.status,d:d}; }); });
+  }
+
+  var PAGES=['hub','1','2','3','ad','done','country'];
+  function show(p){
+    prev=page; page=p;
+    PAGES.forEach(function(x){ $('s-'+x).classList.toggle('hidden',x!==p); });
+    var stepped=(p==='1'||p==='2'||p==='3');
+    $('stepWord').classList.toggle('hidden',!stepped); $('stepChip').classList.toggle('hidden',!stepped);
+    $('stepN').textContent = p==='1'?'1':'2';
+    $('backBtn').classList.toggle('hidden', p==='hub'||p==='done');
+    var b=$('mainBtn'); b.classList.toggle('hidden',p==='hub'||p==='done'||p==='country'); b.disabled=false;
+    b.textContent = p==='3'?(!D.front?'Upload Front side':(needBack()&&!D.back?'Upload Back side':'Submit')):(p==='ad'?'Submit':'Continue');
+    if(p==='2') b.disabled=!D.doc;
+    if(p==='3'){ $('upBack').classList.toggle('hidden',!needBack()); paintDoc(); }
+    window.scrollTo(0,0);
+  }
+  function needBack(){ return D.doc!=='PASSPORT'; }
+  function docLabel(){ for(var i=0;i<DOCS.length;i++) if(DOCS[i][0]===D.doc) return DOCS[i][1]; return ''; }
+  var CHEV='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>';
+  function paintSel(btn,code,label,trail){ btn.innerHTML=(code?flag(code):'')+'<span class="v'+(label?'':' ph')+'">'+(label||'Select')+'</span>'+(trail||CHEV); }
+  function paintDoc(){ paintSel($('selDoc'),D.iss,docLabel(),'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>'); }
+
+  function statusInfo(kind,raw){
+    if(kind==='id'){ if(raw==='VERIFIED') return ['Verified','ok']; if(raw==='PENDING_REVIEW') return ['Under Review','pend']; if(raw==='REJECTED') return ['Rejected','bad']; return ['Not Verified','']; }
+    if(raw==='approved') return ['Verified','ok']; if(raw==='pending') return ['Under Review','pend']; if(raw==='rejected') return ['Rejected','bad']; return ['Not Verified',''];
+  }
+  function paintHub(){
+    var a=statusInfo('id',S.id), b=statusInfo('ad',S.ad);
+    $('stId').textContent=a[0]; $('stId').className='st '+a[1]; $('stAd').textContent=b[0]; $('stAd').className='st '+b[1];
+    var idOpen=(S.id==='NOT_SUBMITTED'||S.id==='REJECTED'||!S.id), adOpen=(S.ad==='none'||S.ad==='rejected'||!S.ad);
+    $('rowId').classList.toggle('off',!idOpen); $('rowAd').classList.toggle('off',!adOpen);
+    $('whyId').classList.toggle('hidden',!(S.id==='REJECTED'&&S.idWhy)); $('whyId').textContent='Reason: '+S.idWhy;
+    $('whyAd').classList.toggle('hidden',!(S.ad==='rejected'&&S.adWhy)); $('whyAd').textContent='Reason: '+S.adWhy;
+    $('loginBanner').classList.toggle('hidden',S.loggedIn);
+    S._idOpen=idOpen; S._adOpen=adOpen;
+  }
+  function refresh(){
+    return api('/api/p2p/kyc/status').then(function(r){
+      if(r.status===401){ S.loggedIn=false; paintHub(); return; }
+      S.loggedIn=true;
+      if(r.ok){
+        var k=r.d.kyc||{}; S.id=String(k.status||'NOT_SUBMITTED').toUpperCase()||'NOT_SUBMITTED'; S.idWhy=k.rejectionReason||'';
+        var a=r.d.address||{}; S.ad=a.status||'none'; S.adWhy=a.reason||'';
+      }
+      paintHub();
+      if(S.id==='PENDING_REVIEW'||S.ad==='pending') setTimeout(function(){ if(page==='hub') refresh(); },15000);
+    }).catch(function(){ paintHub(); });
+  }
+
+  /* docs list */
+  (function(){ var h=''; DOCS.forEach(function(d){ h+='<div class="doc" data-k="'+d[0]+'"><span class="t">'+d[1]+'</span><span class="radio"><i></i></span></div>'; }); $('docs').innerHTML=h; })();
+  $('docs').addEventListener('click',function(e){ var el=e.target.closest('.doc'); if(!el) return; D.doc=el.getAttribute('data-k'); [].forEach.call($('docs').children,function(c){c.classList.toggle('on',c===el);}); $('mainBtn').disabled=false; });
+
+  /* country picker */
+  function openPicker(which){
+    pickFor=which; $('cTitle').textContent=which==='nat'?'Nationality':'Issuing country'; $('cSearch').value=''; renderList(''); var from=page; show('country'); prev=from;
+  }
+  function renderList(q){
+    var cur=pickFor==='nat'?D.nat:D.iss; q=(q||'').toLowerCase(); var h='';
+    COUNTRIES.forEach(function(x){ if(q&&x.n.toLowerCase().indexOf(q)<0) return; h+='<div class="crow" data-c="'+x.c+'">'+flag(x.c)+'<span class="t">'+x.n+'</span>'+(x.c===cur?'<span>✓</span>':'')+'</div>'; });
+    $('cList').innerHTML=h;
+  }
+  $('cSearch').addEventListener('input',function(){ renderList(this.value); });
+  $('cList').addEventListener('click',function(e){ var el=e.target.closest('.crow'); if(!el) return; var c=el.getAttribute('data-c'); if(pickFor==='nat'){D.nat=c; paintSel($('selNat'),D.nat,cname(D.nat)); show('1');} else {D.iss=c; paintSel($('selIss'),D.iss,cname(D.iss)); show('2');} });
+  $('selNat').addEventListener('click',function(){ saveStep1(); openPicker('nat'); });
+  $('selIss').addEventListener('click',function(){ openPicker('iss'); });
+  $('selDoc').addEventListener('click',function(){ show('2'); paintSel($('selIss'),D.iss,cname(D.iss)); });
+
+  function saveStep1(){ D.first=$('fFirst').value; D.middle=$('fMiddle').value; D.last=$('fLast').value; D.dob=$('fDob').value; }
+  function fillStep1(){ $('fFirst').value=D.first; $('fMiddle').value=D.middle; $('fLast').value=D.last; $('fDob').value=D.dob; paintSel($('selNat'),D.nat,cname(D.nat)); $('fDob').max=new Date().toISOString().slice(0,10); }
+
+  /* photo handling: downscale to <=1600px JPEG */
+  function readPhoto(file){
+    return new Promise(function(res,rej){
+      var fr=new FileReader(); fr.onerror=rej;
+      fr.onload=function(){
+        var img=new Image(); img.onerror=function(){ res({dataUrl:fr.result,preview:fr.result}); };
+        img.onload=function(){
+          var s=Math.min(1,1600/Math.max(img.width,img.height)), w=Math.round(img.width*s), h=Math.round(img.height*s);
+          var cv=document.createElement('canvas'); cv.width=w; cv.height=h; cv.getContext('2d').drawImage(img,0,0,w,h);
+          var u=cv.toDataURL('image/jpeg',0.85); res({dataUrl:u,preview:u});
+        };
+        img.src=fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+  function wireUpload(boxId,inputId,prevId,key,hintId,errId){
+    var box=$(boxId), inp=$(inputId);
+    box.addEventListener('click',function(e){ if(e.target===inp) return; inp.click(); });
+    inp.addEventListener('change',function(){
+      var f=inp.files&&inp.files[0]; if(!f) return;
+      readPhoto(f).then(function(p){ D[key]=p.dataUrl; var im=$(prevId); im.src=p.preview; im.style.display='block'; if(hintId) $(hintId).textContent=f.name; $(errId).classList.add('hidden'); if(page==='3') show('3'); });
+    });
+  }
+  wireUpload('upFront','iFront','pFront','front','hFront','eFront');
+  wireUpload('upBack','iBack','pBack','back','hBack','eBack');
+  wireUpload('upAd','iAd','pAd','addr',null,'eAd');
+
+  /* main button */
+  $('mainBtn').addEventListener('click',function(){
+    if(busy) return;
+    if(page==='1'){
+      saveStep1(); var bad=false;
+      [['first','eFirst'],['last','eLast'],['dob','eDob']].forEach(function(p){ var miss=!D[p[0]].trim(); $(p[1]).classList.toggle('hidden',!miss); if(miss) bad=true; });
+      $('fFirst').classList.toggle('err',!D.first.trim()); $('fLast').classList.toggle('err',!D.last.trim()); $('fDob').classList.toggle('err',!D.dob);
+      if(!bad){ paintSel($('selIss'),D.iss,cname(D.iss)); show('2'); }
+    } else if(page==='2'){
+      if(D.doc){ show('3'); }
+    } else if(page==='3'){
+      var miss=false; if(!D.front){ $('eFront').classList.remove('hidden'); miss=true; } if(needBack()&&!D.back){ $('eBack').classList.remove('hidden'); miss=true; }
+      if(miss) return;
+      busy=true; $('mainBtn').disabled=true; $('mainBtn').textContent='Please wait…'; $('eSubmit').classList.add('hidden');
+      api('/api/p2p/kyc/identity',{method:'POST',body:{firstName:D.first.trim(),middleName:D.middle.trim()||undefined,lastName:D.last.trim(),nationality:D.nat,dateOfBirth:D.dob,docType:D.doc,issuingCountry:D.iss,frontImage:D.front,backImage:needBack()?D.back:undefined}})
+      .then(function(r){ busy=false;
+        if(r.ok){ done('Under Review','Your documents were sent to our team. This usually takes 24-48 hours. You will get an email once it is reviewed.'); }
+        else { var m=r.status===401?'Please log in to continue.':(r.d&&r.d.message)||'Submission failed. Please try again.'; $('eSubmit').textContent=m; $('eSubmit').classList.remove('hidden'); show('3'); }
+      }).catch(function(){ busy=false; $('eSubmit').textContent='Network error. Please try again.'; $('eSubmit').classList.remove('hidden'); show('3'); });
+    } else if(page==='ad'){
+      if(!D.addr){ $('eAd').classList.remove('hidden'); return; }
+      busy=true; $('mainBtn').disabled=true; $('mainBtn').textContent='Please wait…'; $('eAdSubmit').classList.add('hidden');
+      api('/api/p2p/kyc/address',{method:'POST',body:{image:D.addr}}).then(function(r){ busy=false;
+        if(r.ok){ done('Address Under Review','Your proof of address was sent to our team for review.'); }
+        else { $('eAdSubmit').textContent=r.status===401?'Please log in to continue.':(r.d&&r.d.message)||'Upload failed. Please try again.'; $('eAdSubmit').classList.remove('hidden'); show('ad'); }
+      }).catch(function(){ busy=false; $('eAdSubmit').textContent='Network error. Please try again.'; $('eAdSubmit').classList.remove('hidden'); show('ad'); });
     }
-  }).catch(function(){});
+  });
+  function done(t,txt){ $('doneTitle').textContent=t; $('doneText').textContent=txt; show('done'); $('mainBtn').classList.remove('hidden'); $('mainBtn').textContent='Done'; $('mainBtn').disabled=false; page='done-btn'; refresh(); }
+
+  /* hub rows */
+  $('rowId').addEventListener('click',function(){ if(!S.loggedIn||!S._idOpen) return; fillStep1(); show('1'); });
+  $('rowAd').addEventListener('click',function(){ if(!S.loggedIn||!S._adOpen) return; show('ad'); });
+  /* back */
+  $('backBtn').addEventListener('click',function(){
+    if(page==='country'){ show(prev==='2'?'2':'1'); return; }
+    if(page==='1'||page==='ad') show('hub'); else if(page==='2') show('1'); else if(page==='3') show('2');
+  });
+  $('mainBtn').addEventListener('click',function(){ if(page==='done-btn'){ show('hub'); } },true);
+
+  show('hub'); refresh();
 })();
 </script>
 </body>

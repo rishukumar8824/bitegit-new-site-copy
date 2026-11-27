@@ -647,6 +647,8 @@ function setKycModalOpen(open, options = {}) {
 }
 
 function showKycGate(options = {}) {
+  // KYC now lives on the single Sumsub-style flow at /kyc (identity + residency address).
+  if (!options.stay) { window.location.href = '/kyc'; return; }
   const nextStatus = normalizeKycStatus(options.status || currentUser?.kyc?.status);
   updateCurrentUserKyc({ status: nextStatus });
   loadProfilePanel();
