@@ -691,11 +691,14 @@ async function viewKycDocuments(userId) {
     document.getElementById('kycInfoName').textContent    = kyc.fullName  || user.fullName  || '—';
     document.getElementById('kycInfoEmail').textContent   = user.email    || '—';
     document.getElementById('kycInfoDob').textContent     = kyc.dob       || user.dob       || '—';
-    document.getElementById('kycInfoAddress').textContent = kyc.address   || user.address   || '—';
+    // `kyc.address` is now the proof-of-address review object; the typed address (old flow) lives on the user record.
+    document.getElementById('kycInfoAddress').textContent = (typeof kyc.address === 'string' ? kyc.address : '') || user.address || '—';
     document.getElementById('kycDocStatus').textContent   = kyc.status    || user.kycStatus || 'UNKNOWN';
     document.getElementById('kycDocAadhaar').textContent  = kyc.aadhaarMasked
       ? `${kyc.aadhaarMasked} (Last 4: ${kyc.aadhaarLast4 || '—'})`
       : (kyc.aadhaarLast4 ? `•••• •••• •••• ${kyc.aadhaarLast4}` : '—');
+    // new (Vantage-style) submissions have no Aadhaar number - hide the empty row instead of showing a dash
+    document.getElementById('kycDocAadhaar').parentElement.style.display = (kyc.aadhaarMasked || kyc.aadhaarLast4) ? '' : 'none';
 
     // Load images via binary endpoint: /api/admin/users/:id/kyc/image/:type
     // Supported types: 'aadhaar' | 'aadhaar-back' | 'selfie'
