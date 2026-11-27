@@ -311,7 +311,7 @@ function registerAdminRoutes(app, deps) {
       if (!userId) {
         return res.status(400).json({ message: 'userId is required' });
       }
-      const data = await adminStore.getKycDocuments(userId);
+      const data = await adminStore.getKycDocuments(userId, { only: 'none' });
       // Return metadata only (no base64 blobs) — images served via /kyc/image/:type
       return res.json({
         userId: data.userId,
@@ -319,13 +319,12 @@ function registerAdminRoutes(app, deps) {
         aadhaarLast4: data.aadhaarLast4,
         aadhaarMasked: data.aadhaarMasked,
         submittedAt: data.submittedAt,
-        hasAadhaarFront: !!data.aadhaarFront,
-        hasAadhaarBack: !!data.aadhaarBack,
-        hasSelfie: !!data.selfie,
-        // Include actual data for backward-compat (admin may use it)
-        aadhaarFront: data.aadhaarFront || null,
-        aadhaarBack: data.aadhaarBack || null,
-        selfie: data.selfie || null
+        fullName: data.fullName || '',
+        dob: data.dob || '',
+        hasAadhaarFront: !!data.hasAadhaarFront,
+        hasAadhaarBack: !!data.hasAadhaarBack,
+        hasSelfie: !!data.hasSelfie,
+        hasVideo: !!data.hasVideo
       });
     })
   );
@@ -337,16 +336,18 @@ function registerAdminRoutes(app, deps) {
     async (req, res) => {
       const userId = safeString(req.params.userId);
       const type   = safeString(req.params.type); // 'aadhaar' | 'aadhaar-back' | 'selfie'
-      if (!userId || !['aadhaar', 'aadhaar-back', 'selfie'].includes(type)) {
+      if (!userId || !['aadhaar', 'aadhaar-back', 'selfie', 'video'].includes(type)) {
         return res.status(400).json({ message: 'Invalid request' });
       }
       try {
-        const data = await adminStore.getKycDocuments(userId);
+        const data = await adminStore.getKycDocuments(userId, { only: type });
         const raw = type === 'aadhaar'
           ? data.aadhaarFront
           : type === 'aadhaar-back'
             ? data.aadhaarBack
-            : data.selfie;
+            : type === 'video'
+              ? data.livenessVideo
+              : data.selfie;
         if (!raw) return res.status(404).json({ message: 'Image not found' });
 
         // raw is a data URL: "data:image/jpeg;base64,..."

@@ -1158,7 +1158,9 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
     };
   }
 
-  async function getKycDocuments(userId) {
+  async function getKycDocuments(userId, opts = {}) {
+    const only = opts.only || null; // 'aadhaar' | 'aadhaar-back' | 'selfie' | 'video' | 'none' | null(all)
+    const want = (t) => only === null || only === t;
     const normalizedUserId = String(userId || '').trim();
     if (!normalizedUserId) {
       throw new Error('userId is required');
@@ -1185,7 +1187,7 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
     let selfie = null;
     let livenessVideo = null;
 
-    if (kycRequest.aadhaarFrontImage) {
+    if (want('aadhaar') && kycRequest.aadhaarFrontImage) {
       try {
         aadhaarFront = decryptText(kycRequest.aadhaarFrontImage);
       } catch (_err) {
@@ -1193,7 +1195,7 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       }
     }
 
-    if (kycRequest.selfieWithDocumentImage) {
+    if (want('selfie') && kycRequest.selfieWithDocumentImage) {
       try {
         selfie = decryptText(kycRequest.selfieWithDocumentImage);
       } catch (_err) {
@@ -1201,7 +1203,7 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       }
     }
 
-    if (kycRequest.aadhaarBackImage) {
+    if (want('aadhaar-back') && kycRequest.aadhaarBackImage) {
       try {
         aadhaarBack = decryptText(kycRequest.aadhaarBackImage);
       } catch (_err) {
@@ -1209,7 +1211,7 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       }
     }
 
-    if (kycRequest.livenessVideo) {
+    if (want('video') && kycRequest.livenessVideo) {
       try {
         livenessVideo = decryptText(kycRequest.livenessVideo);
       } catch (_err) {
@@ -1248,6 +1250,10 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       aadhaarBack,
       selfie,
       livenessVideo,
+      hasAadhaarFront: !!kycRequest.aadhaarFrontImage,
+      hasAadhaarBack: !!kycRequest.aadhaarBackImage,
+      hasSelfie: !!kycRequest.selfieWithDocumentImage,
+      hasVideo: !!kycRequest.livenessVideo,
       aadhaarLast4,
       aadhaarMasked,
       submittedAt: kycRequest.createdAt ? toDate(kycRequest.createdAt).toISOString() : null
