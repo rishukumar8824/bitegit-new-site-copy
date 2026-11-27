@@ -324,7 +324,10 @@ function registerAdminRoutes(app, deps) {
         hasAadhaarFront: !!data.hasAadhaarFront,
         hasAadhaarBack: !!data.hasAadhaarBack,
         hasSelfie: !!data.hasSelfie,
-        hasVideo: !!data.hasVideo
+        hasVideo: !!data.hasVideo,
+        details: data.details,
+        hasAddress: !!data.hasAddress,
+        address: data.address
       });
     })
   );
@@ -336,13 +339,15 @@ function registerAdminRoutes(app, deps) {
     async (req, res) => {
       const userId = safeString(req.params.userId);
       const type   = safeString(req.params.type); // 'aadhaar' | 'aadhaar-back' | 'selfie'
-      if (!userId || !['aadhaar', 'aadhaar-back', 'selfie', 'video'].includes(type)) {
+      if (!userId || !['aadhaar', 'aadhaar-back', 'selfie', 'video', 'address'].includes(type)) {
         return res.status(400).json({ message: 'Invalid request' });
       }
       try {
         const data = await adminStore.getKycDocuments(userId, { only: type });
         const raw = type === 'aadhaar'
           ? data.aadhaarFront
+          : type === 'address'
+            ? data.addressImage
           : type === 'aadhaar-back'
             ? data.aadhaarBack
             : type === 'video'
@@ -367,6 +372,30 @@ function registerAdminRoutes(app, deps) {
       }
     }
   );
+
+  // Proof-of-address ("Residency Address") has its own review, separate from the identity decision.
+  for (const decision of ['approve', 'reject']) {
+    router.post(
+      `/users/:userId/kyc/address/${decision}`,
+      protect(ROLE_GROUPS.COMPLIANCE),
+      withLogging({ module: 'users', action: `kyc_address_${decision}` }, async (req, res) => {
+        const userId = safeString(req.params.userId);
+        if (!userId) return res.status(400).json({ message: 'userId is required' });
+        const reason = safeString(req.body && req.body.reason);
+        try {
+          const address = await adminStore.reviewKycAddress(
+            userId,
+            decision === 'approve' ? 'approved' : 'rejected',
+            reason,
+            req.adminAuth && req.adminAuth.adminId
+          );
+          return res.json({ ok: true, address });
+        } catch (err) {
+          return res.status(err.statusCode || 500).json({ message: err.message || 'Address review failed' });
+        }
+      })
+    );
+  }
 
   router.post('/users/:userId/kyc/review', protect(ROLE_GROUPS.COMPLIANCE), withLogging({ module: 'users', action: 'review_user_kyc' }, adminControllers.reviewUserKyc));
 

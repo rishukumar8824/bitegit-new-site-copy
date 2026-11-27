@@ -1237,6 +1237,12 @@
         <div><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-2);margin-bottom:3px;">Date of Birth</div><div id="kycInfoDob" style="font-size:13px;color:var(--text-1);">—</div></div>
         <div><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-2);margin-bottom:3px;">Address</div><div id="kycInfoAddress" style="font-size:12px;color:var(--text-1);">—</div></div>
         <div><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-2);margin-bottom:3px;">Aadhaar (masked)</div><div id="kycDocAadhaar" style="font-size:13px;font-weight:700;color:var(--accent);font-family:monospace;letter-spacing:2px;">—</div></div>
+        <div id="kycInfoFirstWrap" style="display:none;"><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-2);margin-bottom:3px;">First Name</div><div id="kycInfoFirst" style="font-size:13px;color:var(--text-1);">—</div></div>
+        <div id="kycInfoMiddleWrap" style="display:none;"><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-2);margin-bottom:3px;">Middle Name</div><div id="kycInfoMiddle" style="font-size:13px;color:var(--text-1);">—</div></div>
+        <div id="kycInfoLastWrap" style="display:none;"><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-2);margin-bottom:3px;">Last Name</div><div id="kycInfoLast" style="font-size:13px;color:var(--text-1);">—</div></div>
+        <div id="kycInfoNationalityWrap" style="display:none;"><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-2);margin-bottom:3px;">Nationality</div><div id="kycInfoNationality" style="font-size:13px;color:var(--text-1);">—</div></div>
+        <div id="kycInfoDocTypeWrap" style="display:none;"><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-2);margin-bottom:3px;">Document Type</div><div id="kycInfoDocType" style="font-size:13px;color:var(--text-1);">—</div></div>
+        <div id="kycInfoIssuingWrap" style="display:none;"><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-2);margin-bottom:3px;">Issuing Country</div><div id="kycInfoIssuing" style="font-size:13px;color:var(--text-1);">—</div></div>
         <div><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-2);margin-bottom:3px;">Status</div><div id="kycDocStatus" style="font-size:13px;font-weight:700;color:var(--text-1);">—</div></div>
       </div>
       <!-- Document Images -->
@@ -1257,6 +1263,16 @@
           <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-2);margin-bottom:8px;">Liveness Video</div>
           <div id="kycDocVideoContainer" style="border-radius:10px;border:1px solid var(--border);background:var(--bg-input);min-height:180px;display:flex;align-items:center;justify-content:center;overflow:hidden;"></div>
         </div>
+      </div>
+      <!-- Residency Address (proof of address, separate review) -->
+      <div id="kycAddressPanel" style="margin-top:14px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--bg-card2);">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-2);">Residency Address</div>
+          <span id="kycAddressBadge" style="font-size:11px;font-weight:700;"></span>
+        </div>
+        <div id="kycAddressContainer" style="border-radius:10px;border:1px solid var(--border);background:var(--bg-input);min-height:120px;display:flex;align-items:center;justify-content:center;overflow:hidden;"></div>
+        <div id="kycAddressReason" style="font-size:12px;color:var(--text-2);margin-top:6px;"></div>
+        <div id="kycAddressActions" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;"></div>
       </div>
       <!-- Remarks + Actions -->
       <div style="margin-top:14px;">
@@ -1421,7 +1437,7 @@
   </div>
 </aside>
 
-<script src="/admin-dashboard.js?v=20261117a"></script>
+<script src="/admin-dashboard.js?v=20261127a"></script>
 <script>
 // ── Merchant Applications ──
 var MERCHANT_BADGE_INFO = {

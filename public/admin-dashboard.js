@@ -672,6 +672,11 @@ async function viewKycDocuments(userId) {
   ['kycInfoName','kycInfoEmail','kycInfoDob','kycInfoAddress','kycDocAadhaar','kycDocStatus'].forEach(id => {
     const el = document.getElementById(id); if (el) el.textContent = '—';
   });
+  ['kycInfoFirst','kycInfoMiddle','kycInfoLast','kycInfoNationality','kycInfoDocType','kycInfoIssuing'].forEach(id => {
+    const w = document.getElementById(id + 'Wrap'); if (w) w.style.display = 'none';
+  });
+  const addrPanel = document.getElementById('kycAddressPanel');
+  if (addrPanel) addrPanel.style.display = 'none';
   document.getElementById('kycReviewRemarks').value = '';
 
   try {
@@ -726,6 +731,29 @@ async function viewKycDocuments(userId) {
       videoContainer.innerHTML = noImg('liveness video');
     }
 
+    // New-style identity details (absent for legacy Aadhaar submissions)
+    const det = kyc.details || {};
+    const setDet = (id, val) => {
+      const w = document.getElementById(id + 'Wrap');
+      if (!val || !w) return;
+      w.style.display = '';
+      document.getElementById(id).textContent = val;
+    };
+    const DOC_LABELS = { DRIVERS: "Driver's License", AADHAAR: 'Aadhaar', PAN: 'PAN', VOTER: 'Voter ID', RESIDENCE_PERMIT: 'Residence Permit', PASSPORT: 'Passport' };
+    setDet('kycInfoFirst', det.firstName);
+    setDet('kycInfoMiddle', det.middleName);
+    setDet('kycInfoLast', det.lastName);
+    setDet('kycInfoNationality', det.nationality);
+    setDet('kycInfoDocType', det.docType ? (DOC_LABELS[det.docType] || det.docType) : '');
+    setDet('kycInfoIssuing', det.issuingCountry);
+    if (det.docType) {
+      const lbl = DOC_LABELS[det.docType] || det.docType;
+      const front = aadhaarContainer.previousElementSibling; if (front) front.textContent = lbl + ' Front';
+      const back = aadhaarBackContainer.previousElementSibling; if (back) back.textContent = lbl + ' Back';
+    }
+
+    renderKycAddressPanel(userId, kyc);
+
     document.getElementById('kycDocActions').innerHTML = `
       <button class="btn-primary" style="flex:1;" data-kyc-doc-action="approve" data-user-id="${escH(userId)}">✓ Approve KYC</button>
       <button class="btn-danger"  style="flex:1;" data-kyc-doc-action="reject"  data-user-id="${escH(userId)}">✕ Reject KYC</button>
@@ -737,6 +765,43 @@ async function viewKycDocuments(userId) {
     videoContainer.innerHTML = '';
     showMessage(error.message || 'Failed to load KYC documents.', 'error');
   }
+}
+
+function renderKycAddressPanel(userId, kyc) {
+  const panel = document.getElementById('kycAddressPanel');
+  if (!panel) return;
+  const addr = kyc.address || { status: 'none' };
+  if (!kyc.hasAddress) { panel.style.display = 'none'; return; }
+  panel.style.display = '';
+  const colors = { pending: '#f5a623', approved: '#0ecb81', rejected: '#f6465d' };
+  const badge = document.getElementById('kycAddressBadge');
+  badge.textContent = String(addr.status || '').toUpperCase();
+  badge.style.color = colors[addr.status] || 'var(--text-2)';
+  const src = `/api/admin/users/${encodeURIComponent(userId)}/kyc/image/address?t=${Date.now()}`;
+  document.getElementById('kycAddressContainer').innerHTML = `<img src="${src}" alt="Residency Address" style="width:100%;height:auto;object-fit:contain;max-height:260px;border-radius:6px;" onerror="this.parentElement.innerHTML='<div style=\\'padding:16px;text-align:center;color:var(--red);font-size:12px;\\'>Image failed to load</div>'" />`;
+  document.getElementById('kycAddressReason').textContent = addr.status === 'rejected' && addr.reason ? `Rejected: ${addr.reason}` : '';
+  const actions = document.getElementById('kycAddressActions');
+  if (addr.status !== 'pending') { actions.innerHTML = ''; return; }
+  actions.innerHTML = `
+    <button class="btn-primary" style="flex:1;" id="kycAddressApproveBtn">✓ Approve Address</button>
+    <button class="btn-danger" style="flex:1;" id="kycAddressRejectBtn">✕ Reject Address</button>`;
+  const run = async (decision) => {
+    try {
+      let body = {};
+      if (decision === 'reject') {
+        const reason = await showRejectReasonModal('Your proof of address could not be verified. Please upload a clear, recent document showing your name and address.');
+        if (!reason) return;
+        body = { reason };
+      }
+      await apiRequest(`/users/${encodeURIComponent(userId)}/kyc/address/${decision}`, { method: 'POST', body: JSON.stringify(body) });
+      showMessage(decision === 'approve' ? 'Address approved.' : 'Address rejected.', 'success');
+      await viewKycDocuments(userId);
+    } catch (error) {
+      showMessage(error.message || 'Address review failed.', 'error');
+    }
+  };
+  document.getElementById('kycAddressApproveBtn').onclick = () => run('approve');
+  document.getElementById('kycAddressRejectBtn').onclick = () => run('reject');
 }
 
 async function reviewKyc(userId, decision, reason) {

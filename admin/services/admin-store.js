@@ -1184,6 +1184,62 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
     return decryptText(legacyValue);
   }
 
+  // Proof-of-address lives as one p2p_kyc_media doc (kind 'address') with its own review fields.
+  async function getKycAddressInfo(userId, withImage) {
+    const row = !p2pKycMedia ? null : await p2pKycMedia.findOne(
+      { userId, kind: 'address' },
+      withImage ? undefined : { projection: { data: 0 } }
+    );
+    if (!row) return { has: false, status: 'none', reason: null, submittedAt: null, reviewedAt: null, image: null };
+    const status = ['pending', 'approved', 'rejected'].includes(row.review) ? row.review : 'pending';
+    let image = null;
+    if (withImage && row.data) {
+      try { image = decryptMediaToDataUrl(row.data.buffer || row.data); } catch (_e) { image = null; }
+    }
+    return {
+      has: true,
+      status,
+      reason: row.reviewReason || null,
+      submittedAt: row.updatedAt ? toDate(row.updatedAt).toISOString() : null,
+      reviewedAt: row.reviewedAt ? toDate(row.reviewedAt).toISOString() : null,
+      image
+    };
+  }
+
+  async function reviewKycAddress(userId, decision, reason, reviewer) {
+    const uid = String(userId || '').trim();
+    const dec = String(decision || '').trim().toLowerCase();
+    if (!uid) throw Object.assign(new Error('userId is required'), { statusCode: 400 });
+    if (!['approved', 'rejected'].includes(dec)) throw Object.assign(new Error('Invalid decision'), { statusCode: 400 });
+    const cleanReason = String(reason || '').trim().slice(0, 500);
+    if (dec === 'rejected' && !cleanReason) {
+      throw Object.assign(new Error('A rejection reason is required.'), { statusCode: 400 });
+    }
+    const result = await p2pKycMedia.updateOne(
+      { userId: uid, kind: 'address', review: 'pending' },
+      { $set: { review: dec, reviewReason: dec === 'rejected' ? cleanReason : null, reviewedBy: String(reviewer || '') || null, reviewedAt: new Date() } }
+    );
+    if (!result.matchedCount) {
+      const existing = await getKycAddressInfo(uid, false);
+      const msg = existing.has ? 'Address is not pending review.' : 'No address submitted.';
+      throw Object.assign(new Error(msg), { statusCode: existing.has ? 409 : 404 });
+    }
+    const info = await getKycAddressInfo(uid, false);
+    return { status: info.status, reason: info.reason, submittedAt: info.submittedAt, reviewedAt: info.reviewedAt };
+  }
+
+  function buildKycDetails(req) {
+    return {
+      firstName: req.firstName || '',
+      middleName: req.middleName || '',
+      lastName: req.lastName || '',
+      nationality: req.nationality || '',
+      dob: req.dateOfBirth || '',
+      docType: req.docType || '',
+      issuingCountry: req.issuingCountry || ''
+    };
+  }
+
   async function getKycDocuments(userId, opts = {}) {
     const only = opts.only || null; // 'aadhaar' | 'aadhaar-back' | 'selfie' | 'video' | 'none' | null(all)
     const want = (t) => only === null || only === t;
@@ -1197,6 +1253,11 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       ? await p2pKycRequests.findOne({ userId: normalizedUserId })
       : await loadKycRequestLight(normalizedUserId, (only === 'aadhaar' ? 'aadhaarFrontImage' : only === 'aadhaar-back' ? 'aadhaarBackImage' : only === 'selfie' ? 'selfieWithDocumentImage' : only === 'video' ? 'livenessVideo' : null));
 
+    const addrInfo = (only === null || only === 'address' || only === 'none')
+      ? await getKycAddressInfo(normalizedUserId, only === 'address')
+      : { has: false, status: 'none', reason: null, submittedAt: null, reviewedAt: null, image: null };
+    const addressMeta = { status: addrInfo.status, reason: addrInfo.reason, submittedAt: addrInfo.submittedAt, reviewedAt: addrInfo.reviewedAt };
+
     if (!kycRequest) {
       return {
         userId: normalizedUserId,
@@ -1206,7 +1267,11 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
         selfie: null,
         aadhaarLast4: '',
         aadhaarMasked: '',
-        submittedAt: null
+        submittedAt: null,
+        details: buildKycDetails({}),
+        hasAddress: addrInfo.has,
+        address: addressMeta,
+        addressImage: addrInfo.image
       };
     }
 
@@ -1274,6 +1339,10 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       } : null,
       fullName: kycRequest.fullName || [kycRequest.firstName, kycRequest.lastName].filter(Boolean).join(' ') || '',
       dob: kycRequest.dateOfBirth || '',
+      details: buildKycDetails(kycRequest),
+      hasAddress: addrInfo.has,
+      address: addressMeta,
+      addressImage: addrInfo.image,
       aadhaarFront,
       aadhaarBack,
       selfie,
@@ -2651,6 +2720,7 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
     adjustUserBalance,
     getUserKyc,
     getKycDocuments,
+    reviewKycAddress,
     reviewKyc,
     getWalletOverview,
     listDeposits,

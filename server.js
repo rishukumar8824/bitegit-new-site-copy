@@ -2533,9 +2533,28 @@ app.get('/api/rewards/deposit-bonus', requiresP2PUser, async (req, res) => {
 app.get('/api/p2p/kyc/status', requiresP2PUser, async (req, res) => {
   try {
     const kycProfile = await getP2PKycProfileByEmail(req.p2pUser.email);
-    return res.json({
-      kyc: kycProfile
-    });
+    const userId = String(req.p2pUser?.id || '').trim();
+    let address = { status: 'none', reason: null };
+    let identity = null;
+    try {
+      if (repos && typeof repos.getP2PKycAddressMeta === 'function') {
+        const meta = await repos.getP2PKycAddressMeta(userId);
+        address = { status: meta.status, reason: meta.reason || null };
+      }
+      const request = repos && typeof repos.getP2PKycRequestByUserId === 'function'
+        ? await repos.getP2PKycRequestByUserId(userId)
+        : null;
+      if (request && request.docType) {
+        identity = {
+          docType: request.docType,
+          firstName: request.firstName || '',
+          lastName: request.lastName || ''
+        };
+      }
+    } catch (_) { /* extras are best-effort; core status still returned */ }
+    const body = { kyc: kycProfile, address };
+    if (identity) body.identity = identity;
+    return res.json(body);
   } catch (error) {
     return res.status(500).json({ message: 'Server error while loading KYC status.' });
   }
@@ -2754,6 +2773,185 @@ app.post('/api/p2p/kyc/submit', requiresP2PUser, async (req, res) => {
     return res.status(500).json({ message: 'Server error while submitting KYC verification.' });
   }
 });
+
+// ── Vantage-style identity KYC (additive; /api/p2p/kyc/submit is unchanged) ──
+const KYC_IDENTITY_DOC_TYPES = ['DRIVERS', 'AADHAAR', 'PAN', 'VOTER', 'RESIDENCE_PERMIT', 'PASSPORT'];
+const kycIdentityLimiter = createIpAttemptLimiter({ maxAttempts: 10, windowMs: 15 * 60 * 1000 });
+
+function validateKycPersonName(raw, label, required) {
+  const v = String(raw || '').trim().replace(/\s+/g, ' ');
+  if (!v) {
+    if (required) throw new Error(`${label} is required.`);
+    return '';
+  }
+  if (v.length > 80 || /[\u0000-\u001f<>]/.test(v)) throw new Error(`${label} is invalid.`);
+  return v;
+}
+
+function validateKycDateOfBirth(raw) {
+  const v = String(raw || '').trim();
+  const m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) throw new Error('Date of birth must be in YYYY-MM-DD format.');
+  const y = Number(m[1]); const mo = Number(m[2]); const d = Number(m[3]);
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) {
+    throw new Error('Date of birth is not a valid date.');
+  }
+  const now = new Date();
+  if (dt.getTime() >= Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())) {
+    throw new Error('Date of birth must be in the past.');
+  }
+  let age = now.getUTCFullYear() - y;
+  if (now.getUTCMonth() + 1 < mo || (now.getUTCMonth() + 1 === mo && now.getUTCDate() < d)) age -= 1;
+  if (age < 18) throw new Error('You must be at least 18 years old.');
+  if (age > 120) throw new Error('Date of birth is not valid.');
+  return v;
+}
+
+function validateKycIso2(raw, label) {
+  const v = String(raw || '').trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(v)) throw new Error(`${label} must be a 2-letter country code.`);
+  return v;
+}
+
+app.post('/api/p2p/kyc/identity', requiresP2PUser, async (req, res) => {
+  const userId = String(req.p2pUser?.id || '').trim();
+  const email = String(req.p2pUser?.email || '').trim().toLowerCase();
+  if (!userId || !email) return res.status(401).json({ message: 'Please login to continue.' });
+  if (!repos || typeof repos.upsertP2PKycRequest !== 'function' || typeof repos.updateP2PCredentialKyc !== 'function') {
+    return res.status(503).json({ message: 'KYC service is unavailable right now.' });
+  }
+
+  let details;
+  let front;
+  let back = null;
+  try {
+    const body = req.body || {};
+    const docType = String(body.docType || '').trim().toUpperCase();
+    if (!KYC_IDENTITY_DOC_TYPES.includes(docType)) throw new Error('Document type is not supported.');
+    details = {
+      firstName: validateKycPersonName(body.firstName, 'First name', true),
+      middleName: validateKycPersonName(body.middleName, 'Middle name', false),
+      lastName: validateKycPersonName(body.lastName, 'Last name', true),
+      nationality: String(body.nationality || '').trim() ? validateKycIso2(body.nationality, 'Nationality') : '',
+      dateOfBirth: validateKycDateOfBirth(body.dateOfBirth),
+      docType,
+      issuingCountry: String(body.issuingCountry || '').trim() ? validateKycIso2(body.issuingCountry, 'Issuing country') : ''
+    };
+    front = extractKycImageData(body.frontImage, 'Front document');
+    if (docType !== 'PASSPORT') {
+      back = extractKycImageData(body.backImage, 'Back document');
+    } else if (String(body.backImage || '').trim()) {
+      back = extractKycImageData(body.backImage, 'Back document');
+    }
+  } catch (error) {
+    return res.status(400).json({ message: error.message || 'Invalid KYC submission payload.' });
+  }
+
+  // Rate-limit only well-formed submissions (they cost encryption + DB writes).
+  const limit = kycIdentityLimiter(`kyc_identity:${userId}`);
+  if (!limit.allowed) {
+    res.setHeader('Retry-After', String(limit.retryAfterSeconds));
+    return res.status(429).json({ message: 'Too many attempts. Please try again later.' });
+  }
+
+  try {
+    const currentCredential = await repos.getP2PCredential(email);
+    if (!currentCredential) return res.status(400).json({ message: 'Please login again before submitting KYC documents.' });
+    const currentKyc = buildP2PKycProfileFromCredential(currentCredential);
+    if (currentKyc.status === 'VERIFIED') {
+      return res.status(409).json({ message: 'KYC is already verified for this account.' });
+    }
+    if (currentKyc.status === 'PENDING_REVIEW') {
+      return res.status(409).json({ message: 'Your KYC is already under review.' });
+    }
+
+    const requestId = createKycRequestId();
+    const submittedAt = new Date();
+    await repos.saveP2PKycMedia(userId, requestId, {
+      aadhaarFront: encryptMediaDataUrl(front.dataUrl),
+      aadhaarBack: back ? encryptMediaDataUrl(back.dataUrl) : null,
+      selfie: null,
+      video: null
+    });
+    await repos.upsertP2PKycRequest(userId, email, {
+      requestId,
+      status: 'PENDING_REVIEW',
+      ...details,
+      fullName: [details.firstName, details.middleName, details.lastName].filter(Boolean).join(' '),
+      aadhaarFrontImage: '1',
+      aadhaarBackImage: back ? '1' : '',
+      selfieWithDocumentImage: '',
+      livenessVideo: '',
+      rejectionReason: '',
+      createdAt: submittedAt
+    });
+    const updatedCredential = await repos.updateP2PCredentialKyc(email, {
+      status: 'PENDING_REVIEW',
+      requestId,
+      kycLevel: 'FULL',
+      rejectionReason: ''
+    });
+    // A previous admin decision on the profile would otherwise keep showing (e.g. REJECTED) after re-submit.
+    try {
+      await getCollections().adminUserProfiles.updateOne(
+        { userId, kycStatus: { $exists: true } },
+        { $set: { kycStatus: 'PENDING', kycRemarks: '', updatedAt: new Date() } }
+      );
+    } catch (_) { /* best-effort */ }
+
+    if (auditLogService) {
+      await auditLogService.safeLog({
+        userId,
+        action: 'kyc_identity_submitted',
+        ipAddress: getRequestIp(req),
+        metadata: { requestId, docType: details.docType, status: 'PENDING_REVIEW' }
+      });
+    }
+    broadcastAdminKycEvent({ type: 'kyc_submitted', userId, username: req.p2pUser.username, email, status: 'PENDING_REVIEW', requestId, submittedAt: submittedAt.toISOString() });
+
+    return res.status(201).json({
+      message: 'KYC submitted successfully. Our team will review your documents shortly.',
+      kyc: buildP2PKycProfileFromCredential(updatedCredential || {})
+    });
+  } catch (error) {
+    console.error('[KYC identity error]', error?.message);
+    return res.status(500).json({ message: 'Server error while submitting KYC verification.' });
+  }
+});
+
+app.post('/api/p2p/kyc/address', requiresP2PUser, async (req, res) => {
+  const userId = String(req.p2pUser?.id || '').trim();
+  if (!userId) return res.status(401).json({ message: 'Please login to continue.' });
+  if (!repos || typeof repos.saveP2PKycAddress !== 'function') {
+    return res.status(503).json({ message: 'KYC service is unavailable right now.' });
+  }
+  let image;
+  try {
+    image = extractKycImageData(req.body?.image, 'Proof of address');
+  } catch (error) {
+    return res.status(400).json({ message: error.message || 'Invalid image.' });
+  }
+  const limit = kycIdentityLimiter(`kyc_address:${userId}`);
+  if (!limit.allowed) {
+    res.setHeader('Retry-After', String(limit.retryAfterSeconds));
+    return res.status(429).json({ message: 'Too many attempts. Please try again later.' });
+  }
+  try {
+    const meta = await repos.getP2PKycAddressMeta(userId);
+    if (meta.status === 'approved') return res.status(409).json({ message: 'address already verified' });
+    await repos.saveP2PKycAddress(userId, encryptMediaDataUrl(image.dataUrl));
+    if (auditLogService) {
+      await auditLogService.safeLog({ userId, action: 'kyc_address_submitted', ipAddress: getRequestIp(req), metadata: {} });
+    }
+    broadcastAdminKycEvent({ type: 'kyc_submitted', userId, username: req.p2pUser.username, email: req.p2pUser.email, status: 'ADDRESS_PENDING', submittedAt: new Date().toISOString() });
+    return res.json({ ok: true, address: { status: 'pending' } });
+  } catch (error) {
+    console.error('[KYC address error]', error?.message);
+    return res.status(500).json({ message: 'Server error while submitting proof of address.' });
+  }
+});
+
 
 if (ENABLE_DEV_TEST_ROUTES) {
   app.get('/api/security/protected-sample', requiresP2PUser, (req, res) => {
@@ -5957,13 +6155,14 @@ app.get('/api/admin/kyc/live-notify', requiresAdminSession, async (req, res) => 
 app.get('/api/admin/users/:userId/kyc/image/:type', requiresAdminSession, async (req, res) => {
   const userId = String(req.params.userId || '').trim();
   const type = String(req.params.type || '').trim();
-  if (!userId || !['aadhaar', 'aadhaar-back', 'selfie', 'video'].includes(type)) {
+  if (!userId || !['aadhaar', 'aadhaar-back', 'selfie', 'video', 'address'].includes(type)) {
     return res.status(400).json({ message: 'Invalid request' });
   }
   try {
     if (!adminStore) return res.status(503).json({ message: 'Store not ready' });
     const data = await adminStore.getKycDocuments(userId, { only: type });
     const raw = type === 'aadhaar' ? data.aadhaarFront
+              : type === 'address' ? data.addressImage
               : type === 'aadhaar-back' ? data.aadhaarBack
               : type === 'video' ? data.livenessVideo
               : data.selfie;
@@ -6548,6 +6747,9 @@ app.get('/api/admin/users/:userId/kyc/documents', requiresAdminSession, async (r
       hasAadhaarBack: !!data.hasAadhaarBack,
       hasSelfie: !!data.hasSelfie,
       hasVideo: !!data.hasVideo,
+      details: data.details,
+      hasAddress: !!data.hasAddress,
+      address: data.address,
     });
   } catch (e) { return res.status(500).json({ message: 'Failed to get KYC documents', error: e.message }); }
 });
