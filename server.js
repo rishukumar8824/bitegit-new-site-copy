@@ -471,6 +471,16 @@ const socialFeedBootstrapService = createSocialFeedService({
 
 const validation = validationRules();
 app.use(compression());
+// The HTTP port opens before Mongo connects and the API routes are registered (see boot()).
+// Until then every /api/* call would fall through to Express's HTML 404 ("Request failed (404)"
+// in the admin panel). Answer a clear, retryable 503 instead — the admin UI retries 503s.
+app.use((req, res, next) => {
+  if (!persistenceReady && req.path.startsWith('/api/') && req.path !== '/api/health') {
+    res.set('Retry-After', '5');
+    return res.status(503).json({ message: 'Server is starting up. Please retry in a few seconds.' });
+  }
+  next();
+});
 app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 app.use(sanitizeRequestPayload);
@@ -7203,8 +7213,10 @@ app.get('/trade/:market/:symbol', (req, res) => {
 });
 
 app.get('/healthz', (req, res) => {
-  return res.status(200).json({
-    status: 'ok',
+  // 503 until boot() finished so Render keeps routing to the previous instance during a
+  // deploy instead of sending traffic to a half-started server.
+  return res.status(persistenceReady ? 200 : 503).json({
+    status: persistenceReady ? 'ok' : 'starting',
     ready: persistenceReady,
     db: isDbConnected() ? 'connected' : 'disconnected'
   });
