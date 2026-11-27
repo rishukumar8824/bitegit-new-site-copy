@@ -5943,7 +5943,7 @@ app.get('/api/admin/users/:userId/kyc/image/:type', requiresAdminSession, async 
   }
   try {
     if (!adminStore) return res.status(503).json({ message: 'Store not ready' });
-    const data = await adminStore.getKycDocuments(userId);
+    const data = await adminStore.getKycDocuments(userId, { only: type });
     const raw = type === 'aadhaar' ? data.aadhaarFront
               : type === 'aadhaar-back' ? data.aadhaarBack
               : type === 'video' ? data.livenessVideo
@@ -6510,7 +6510,7 @@ app.get('/api/admin/users/:userId/kyc', requiresAdminSession, async (req, res) =
 app.get('/api/admin/users/:userId/kyc/documents', requiresAdminSession, async (req, res) => {
   try {
     if (!adminStore) return res.json({});
-    const data = await adminStore.getKycDocuments(req.params.userId);
+    const data = await adminStore.getKycDocuments(req.params.userId, { only: 'none' });
     // Return metadata + availability flags (binary images served via /kyc/image/:type)
     return res.json({
       userId: data.userId,
@@ -6525,10 +6525,10 @@ app.get('/api/admin/users/:userId/kyc/documents', requiresAdminSession, async (r
       lastName: data.lastName,
       rejectionReason: data.rejectionReason,
       faceMatch: data.faceMatch,
-      hasAadhaarFront: !!data.aadhaarFront,
-      hasAadhaarBack: !!data.aadhaarBack,
-      hasSelfie: !!data.selfie,
-      hasVideo: !!data.livenessVideo,
+      hasAadhaarFront: !!data.hasAadhaarFront,
+      hasAadhaarBack: !!data.hasAadhaarBack,
+      hasSelfie: !!data.hasSelfie,
+      hasVideo: !!data.hasVideo,
     });
   } catch (e) { return res.status(500).json({ message: 'Failed to get KYC documents', error: e.message }); }
 });
