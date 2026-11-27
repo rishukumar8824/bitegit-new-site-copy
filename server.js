@@ -386,6 +386,7 @@ function getMasterEncryptionKey() {
   return crypto.createHash('sha256').update(masterKey, 'utf8').digest();
 }
 
+const { encryptMediaDataUrl } = require('./lib/crypto-utils');
 function encryptText(plainText) {
   if (plainText === undefined || plainText === null) {
     throw new Error('Text is required for encryption');
@@ -2586,7 +2587,7 @@ app.post('/api/p2p/kyc/submit', requiresP2PUser, async (req, res) => {
   }
 
   let aadhaarDigits = '';
-  const KYC_MAX_VIDEO_BYTES = 20 * 1024 * 1024;
+  const KYC_MAX_VIDEO_BYTES = 15 * 1024 * 1024; // stored as one Mongo doc (<16MB limit)
   const KYC_ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
   const EMPTY_MEDIA_FIELD = { dataUrl: '', mimeType: '', sizeBytes: 0, sha256: '' };
   // Parse + validate a data: URL from the request body. allowedTypes/maxBytes
@@ -2644,10 +2645,18 @@ app.post('/api/p2p/kyc/submit', requiresP2PUser, async (req, res) => {
     let rejectionReason = '';
 
     // Encrypt and store images for admin review
-    const encAadhaarFront = aadhaarFrontImage.dataUrl ? encryptText(aadhaarFrontImage.dataUrl) : '';
-    const encAadhaarBack  = aadhaarBackImage.dataUrl  ? encryptText(aadhaarBackImage.dataUrl)  : '';
-    const encSelfie       = selfieWithDocumentImage.dataUrl ? encryptText(selfieWithDocumentImage.dataUrl) : '';
-    const encLivenessVideo = livenessVideo.dataUrl ? encryptText(livenessVideo.dataUrl) : '';
+    // Media goes to its own collection as compact binary (see lib/crypto-utils.js); the request
+    // doc only keeps a '1' marker so it stays tiny and can never hit Mongo's 16MB document limit.
+    const encAadhaarFront = aadhaarFrontImage.dataUrl ? '1' : '';
+    const encAadhaarBack  = aadhaarBackImage.dataUrl  ? '1' : '';
+    const encSelfie       = selfieWithDocumentImage.dataUrl ? '1' : '';
+    const encLivenessVideo = livenessVideo.dataUrl ? '1' : '';
+    await repos.saveP2PKycMedia(userId, requestId, {
+      aadhaarFront: aadhaarFrontImage.dataUrl ? encryptMediaDataUrl(aadhaarFrontImage.dataUrl) : null,
+      aadhaarBack: aadhaarBackImage.dataUrl ? encryptMediaDataUrl(aadhaarBackImage.dataUrl) : null,
+      selfie: selfieWithDocumentImage.dataUrl ? encryptMediaDataUrl(selfieWithDocumentImage.dataUrl) : null,
+      video: livenessVideo.dataUrl ? encryptMediaDataUrl(livenessVideo.dataUrl) : null
+    });
 
     const firstName = String(req.body?.firstName || '').trim();
     const lastName  = String(req.body?.lastName  || '').trim();

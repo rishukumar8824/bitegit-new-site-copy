@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { decryptText } = require('../../lib/crypto-utils');
+const { decryptText, decryptMediaToDataUrl } = require('../../lib/crypto-utils');
 
 const ADMIN_ROLES = ['SUPER_ADMIN', 'FINANCE_ADMIN', 'SUPPORT_ADMIN', 'COMPLIANCE_ADMIN'];
 const USER_STATUSES = ['ACTIVE', 'FROZEN', 'BANNED'];
@@ -359,6 +359,7 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
     adminKycDocuments,
     p2pCredentials,
     p2pKycRequests,
+    p2pKycMedia,
     p2pUserSessions,
     wallets,
     withdrawalRequests,
@@ -1172,6 +1173,17 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
     };
   }
 
+  // New submissions keep media in p2p_kyc_media (marker '1' on the request); legacy ones
+  // still hold the hex-encrypted data URL on the request itself.
+  async function readKycMedia(userId, kind, legacyValue) {
+    if (!legacyValue) return null;
+    if (legacyValue === '1') {
+      const row = await p2pKycMedia.findOne({ userId, kind });
+      return row && row.data ? decryptMediaToDataUrl(row.data.buffer || row.data) : null;
+    }
+    return decryptText(legacyValue);
+  }
+
   async function getKycDocuments(userId, opts = {}) {
     const only = opts.only || null; // 'aadhaar' | 'aadhaar-back' | 'selfie' | 'video' | 'none' | null(all)
     const want = (t) => only === null || only === t;
@@ -1205,7 +1217,7 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
 
     if (want('aadhaar') && kycRequest.aadhaarFrontImage) {
       try {
-        aadhaarFront = decryptText(kycRequest.aadhaarFrontImage);
+        aadhaarFront = await readKycMedia(normalizedUserId, 'aadhaarFront', kycRequest.aadhaarFrontImage);
       } catch (_err) {
         aadhaarFront = null;
       }
@@ -1213,7 +1225,7 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
 
     if (want('selfie') && kycRequest.selfieWithDocumentImage) {
       try {
-        selfie = decryptText(kycRequest.selfieWithDocumentImage);
+        selfie = await readKycMedia(normalizedUserId, 'selfie', kycRequest.selfieWithDocumentImage);
       } catch (_err) {
         selfie = null;
       }
@@ -1221,7 +1233,7 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
 
     if (want('aadhaar-back') && kycRequest.aadhaarBackImage) {
       try {
-        aadhaarBack = decryptText(kycRequest.aadhaarBackImage);
+        aadhaarBack = await readKycMedia(normalizedUserId, 'aadhaarBack', kycRequest.aadhaarBackImage);
       } catch (_err) {
         aadhaarBack = null;
       }
@@ -1229,7 +1241,7 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
 
     if (want('video') && kycRequest.livenessVideo) {
       try {
-        livenessVideo = decryptText(kycRequest.livenessVideo);
+        livenessVideo = await readKycMedia(normalizedUserId, 'video', kycRequest.livenessVideo);
       } catch (_err) {
         livenessVideo = null;
       }
