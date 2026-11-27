@@ -912,6 +912,20 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
     };
   }
 
+  // Load a KYC request WITHOUT dragging the multi-MB encrypted media over the wire.
+  // Media fields not requested are replaced server-side by '1' (present) / '' (absent), so the
+  // existing `!!kycRequest.xxx` flag checks keep working. `keep` = the one media field to return in full.
+  const KYC_MEDIA_FIELDS = ['aadhaarFrontImage', 'aadhaarBackImage', 'selfieWithDocumentImage', 'livenessVideo'];
+  async function loadKycRequestLight(userId, keep = null) {
+    const project = {};
+    for (const f of KYC_MEDIA_FIELDS) {
+      if (f === keep) continue;
+      project[f] = { $cond: [{ $gt: [{ $strLenCP: { $ifNull: ['$' + f, ''] } }, 0] }, '1', ''] };
+    }
+    const rows = await p2pKycRequests.aggregate([{ $match: { userId } }, { $limit: 1 }, { $addFields: project }]).toArray();
+    return rows[0] || null;
+  }
+
   async function getUserById(userId) {
     const normalizedUserId = String(userId || '').trim();
     if (!normalizedUserId) {
@@ -938,7 +952,7 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
     const wallet = await wallets.findOne({ userId: normalizedUserId });
     const p2pOrderCount = await p2pOrders.countDocuments({ $or: [{ buyerUserId: normalizedUserId }, { sellerUserId: normalizedUserId }] });
     const tradeOrderCount = await tradeOrders.countDocuments({ userId: normalizedUserId });
-    const kycRequest = await p2pKycRequests.findOne({ userId: normalizedUserId });
+    const kycRequest = await loadKycRequestLight(normalizedUserId);
 
     // p2pCredentials.kycStatus is the real source of truth (same rule as listUsers).
     const kycStatus = String(credential?.kycStatus || profile?.kycStatus || 'NOT_SUBMITTED').toUpperCase();
@@ -1167,7 +1181,9 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
     }
 
     const profile = await adminUserProfiles.findOne({ userId: normalizedUserId });
-    const kycRequest = await p2pKycRequests.findOne({ userId: normalizedUserId });
+    const kycRequest = only === null
+      ? await p2pKycRequests.findOne({ userId: normalizedUserId })
+      : await loadKycRequestLight(normalizedUserId, (only === 'aadhaar' ? 'aadhaarFrontImage' : only === 'aadhaar-back' ? 'aadhaarBackImage' : only === 'selfie' ? 'selfieWithDocumentImage' : only === 'video' ? 'livenessVideo' : null));
 
     if (!kycRequest) {
       return {
