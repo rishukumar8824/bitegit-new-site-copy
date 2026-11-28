@@ -2,6 +2,7 @@ require('dotenv').config();
 
 const { sendViaProvider } = require('./services/auth-email-service');
 const { toPublicAd } = require('./lib/p2p-public-ad');
+const { registerSliderCaptcha } = require('./lib/slider-captcha');
 const { createAlertService } = require('./lib/alert-service');
 
 // Nothing was watching console.log/console.error in production — a stuck
@@ -486,6 +487,8 @@ app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 app.use(sanitizeRequestPayload);
 applySecurityHardening(app);
+// Registered before the sign-in routes so it can guard them.
+registerSliderCaptcha(app);
 
 // Rewrite /api/v1/* → /* so frontend calls like /api/v1/auth/login hit /auth/login
 // (skip /api/v1/market/* which has its own explicit routes)
@@ -7248,17 +7251,24 @@ Object.entries(CLEAN_STATIC_PAGES).forEach(([cleanPath, fileName]) => {
   });
 });
 
+// The old sign-in page: its links now open the current log in and sign up pages.
 app.get('/auth', (req, res) => {
-  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-  res.sendFile(path.join(__dirname, 'public', 'auth.html'));
+  const target = req.query.mode === 'signup' || req.query.mode === 'register' ? '/signup' : '/login';
+  const wanted = String(req.query.redirect || req.query.to || '');
+  const redirect = /^\/(?![\/\\])/.test(wanted) ? `?redirect=${encodeURIComponent(wanted)}` : '';
+  res.redirect(302, target + redirect);
 });
 app.get('/login', (req, res) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.sendFile(path.join(__dirname, 'public', 'bx', 'login.html'));
 });
+app.get('/merchant', (req, res) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.sendFile(path.join(__dirname, 'public', 'bx', 'merchant.html'));
+});
 app.get('/signup', (req, res) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-  res.sendFile(path.join(__dirname, 'public', 'signup.html'));
+  res.sendFile(path.join(__dirname, 'public', 'bx', 'signup.html'));
 });
 // /p2p is the ad list. Posting ads, My Ads, payment methods and the profile still
 // live in the full P2P app, which is served for /p2p-classic and for old deep links

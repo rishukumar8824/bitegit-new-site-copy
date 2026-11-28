@@ -133,7 +133,7 @@
   // Only destinations that exist on Bitcovex are listed.
   var MENU = [
     ['Buy Crypto', [['P2P Trading', '/p2p'], ['One-Click Buy', '/bx/buy.html'], ['Block Trade', '/bx/block.html'], ['Crypto Deposit', '/wallet?page=deposit']]],
-    ['P2P Center', [['Post Ad', '/p2p-classic#post'], ['My Ads', '/p2p-classic#ads'], ['P2P Profile & Payment Methods', '/p2p-classic#profile']]],
+    ['P2P Center', [['Advertiser Program', '/merchant'], ['Post Ad', '/p2p-classic#post'], ['My Ads', '/p2p-classic#ads'], ['P2P Profile & Payment Methods', '/p2p-classic#profile']]],
     ['Markets', '/markets'],
     ['Trade', [['Spot', '/trade/spot/BTCUSDT']]],
     ['Finance', [['Earn', '/finance'], ['Card', '/credit-card']]],
@@ -165,7 +165,7 @@
       '<button type="button" class="dr-x" aria-label="Close menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button>' +
       '<div class="dr-auth">' + (user
         ? '<button type="button" class="line" data-logout>Log Out</button><a class="solid" href="/wallet">Assets</a>'
-        : '<a class="line" href="' + esc(loginUrl()) + '">Log In</a><a class="solid" href="/bx/signup.html">Sign Up</a>') + '</div>' +
+        : '<a class="line" href="' + esc(loginUrl()) + '">Log In</a><a class="solid" href="/signup">Sign Up</a>') + '</div>' +
       '<nav>' + rows + '</nav><hr>' +
       '<button type="button" class="dr-row" data-theme-switch role="switch" aria-checked="' + dark + '">' + ICONS.moon + '<span>Dark Theme</span><i class="dr-toggle"></i></button>' +
       '<a class="dr-app" href="/app-download"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></svg>Download App</a></aside>';
@@ -221,7 +221,7 @@
     me().then(function (user) {
       el.querySelector('#hdAccount').innerHTML = user
         ? '<a class="hd-deposit" href="/wallet?page=deposit" data-deposit>Deposit</a><a class="icon-btn" href="/wallet" aria-label="Assets">' + ICONS.user + '</a>'
-        : '<a class="hd-login" href="' + esc(loginUrl()) + '">Log In</a><a class="pill-cta" href="/bx/signup.html">Sign Up</a>';
+        : '<a class="hd-login" href="' + esc(loginUrl()) + '">Log In</a><a class="pill-cta" href="/signup">Sign Up</a>';
     });
   }
 

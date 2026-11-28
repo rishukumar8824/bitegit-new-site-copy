@@ -6986,6 +6986,8 @@ function closeDotMenu() {
   if (dd) dd.classList.remove('open');
 }
 function openP2PScreen(id) {
+  // the advertiser program and its application now have their own page
+  if (id === 'merchantScreen' || id === 'merchantApplyScreen') { window.location.href = '/merchant'; return; }
   var el = document.getElementById(id);
   if (!el) return;
   el.style.setProperty('display','flex','important');

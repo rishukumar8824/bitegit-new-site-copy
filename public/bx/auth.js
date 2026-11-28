@@ -5,7 +5,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var page = document.body.dataset.page;
   // signing in from /login lands on the home page, as it always has
-  var redirect = B.safeRedirect(new URLSearchParams(location.search).get('redirect'), location.pathname === '/login' ? '/' : '/p2p');
+  var redirect = B.safeRedirect(new URLSearchParams(location.search).get('redirect'), location.pathname === '/login' || location.pathname === '/signup' ? '/' : '/p2p');
   var step = 1, busy = false;
   var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -30,6 +30,11 @@
     });
   }
   function email() { return $('email').value.trim().toLowerCase(); }
+  // the slide puzzle comes first; closing it simply stays on the form
+  function checked(next) {
+    busy = true; say('');
+    B.captcha().then(function (pass) { busy = false; next(pass); }, function () { busy = false; });
+  }
   // other pages on the site read these after a sign-in
   function remember(data) {
     try {
@@ -54,8 +59,12 @@
         return;
       }
       if ($('password').value.trim().length < 6) return say('Password must be at least 6 characters.');
-      send('/api/p2p/login', { email: email(), password: $('password').value }, 'Log In').then(function (r) {
-        if (r.ok) { remember(r.data); location.replace(redirect); }
+      var login = { email: email(), password: $('password').value };
+      checked(function (pass) {
+        login.captchaToken = pass;
+        send('/api/p2p/login', login, 'Log In').then(function (r) {
+          if (r.ok) { remember(r.data); location.replace(redirect); }
+        });
       });
     });
     return;
@@ -70,10 +79,12 @@
     $('goBtn').textContent = n === 1 ? 'Create Account' : 'Verify and Sign Up';
   }
   function requestCode(to) {
-    return send('/api/signup/send-code', { contact: to }, step === 1 ? 'Create Account' : 'Verify and Sign Up').then(function (r) {
-      if (!r.ok) return;
-      sentTo = to; $('sentTo').textContent = to; toStep(2); say('Code sent. Check your inbox and spam folder.', true);
-      $('code').focus();
+    checked(function (pass) {
+      send('/api/signup/send-code', { contact: to, captchaToken: pass }, step === 1 ? 'Create Account' : 'Verify and Sign Up').then(function (r) {
+        if (!r.ok) return;
+        sentTo = to; $('sentTo').textContent = to; toStep(2); say('Code sent. Check your inbox and spam folder.', true);
+        $('code').focus();
+      });
     });
   }
   $('resend').addEventListener('click', function () { if (!busy) requestCode(sentTo); });
