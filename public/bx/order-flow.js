@@ -222,6 +222,29 @@
     navTo('/p2p');
   }, true);
 
+  /* ---------- the advertiser's own record, from their real orders ---------- */
+  var records = {};
+  function showRecord(id) {
+    var r = records[id];
+    if (!r || !currentAd || currentAd.id !== id) return;
+    say($('stat-historical'), 'Buy ' + r.buyOrders + '   Sell ' + r.sellOrders);
+    say($('stat-completed'), String(r.completedOrders));
+  }
+  wrap('renderBuyForm', function (original) {
+    return function () {
+      var result = original.apply(this, arguments);
+      var id = currentAd && currentAd.id;
+      if (!id) return result;
+      if (records[id] !== undefined) { showRecord(id); return result; }
+      records[id] = null;
+      fetch('/api/p2p/ads/' + encodeURIComponent(id) + '/reputation', { credentials: 'include' })
+        .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+        .then(function (data) { records[id] = data; showRecord(id); })
+        .catch(function () { delete records[id]; });
+      return result;
+    };
+  });
+
   /* ---------- top bar and the Buy panel ---------- */
   var app = document.querySelector('.app');
   if (app) {

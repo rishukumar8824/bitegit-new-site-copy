@@ -557,7 +557,7 @@
     </div>
 
     <div class="price-row" style="margin-top:10px;">
-      Price <strong id="buy-price" style="color:#fff;">₹101.3</strong> <span class="refresh-icon">↺</span>
+      Price <strong id="buy-price" style="color:#fff;">—</strong> <span class="refresh-icon">↺</span>
     </div>
 
     <div class="amount-input-box">
@@ -568,37 +568,37 @@
       </div>
     </div>
 
-    <div class="limit-text" id="limitText">Limit ₹1,000 - ₹6,000</div>
-    <div class="usdt-equiv" id="equivText">≈ <span>9.87 USDT</span></div>
+    <div class="limit-text" id="limitText"></div>
+    <div class="usdt-equiv" id="equivText"></div>
 
     <div class="payment-select" id="paymentSelect">
       <div class="left">
         <div class="payment-dot"></div>
-        <span id="selectedPayment">Digital eRupee</span>
+        <span id="selectedPayment">—</span>
       </div>
       <span style="color:#555; font-size:18px;">▾</span>
     </div>
 
     <div class="advertiser-terms">
       <h3>Advertiser terms</h3>
-      <p id="buy-terms">3rd party payment not allowed .. send qr in chat</p>
+      <p id="buy-terms"></p>
     </div>
 
     <div class="seller-stats">
       <div class="seller-stats-top">
         <div style="display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;">
-          <div class="seller-avatar" id="buySellerAvatar" style="flex-shrink:0;">E<div class="dot"></div></div>
+          <div class="seller-avatar" id="buySellerAvatar" style="flex-shrink:0;"><div class="dot"></div></div>
           <div style="min-width:0;overflow:hidden;white-space:nowrap;">
-            <span id="buy-seller-name" style="font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;display:inline-block;vertical-align:middle;">ER.LAOR</span>
+            <span id="buy-seller-name" style="font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;display:inline-block;vertical-align:middle;">—</span>
             <span class="star-icon">✦</span>
           </div>
         </div>
         <div style="font-size:22px;color:#555;cursor:pointer;flex-shrink:0;">→</div>
       </div>
-      <div class="stat-row"><span class="slabel">Pay within</span><span class="sval" id="stat-pay-within">15 minute(s)</span></div>
-      <div class="stat-row"><span class="slabel">Historical orders</span><span class="sval" id="stat-historical">Buy 0 &nbsp; Sell 0</span></div>
-      <div class="stat-row"><span class="slabel">30D average release time</span><span class="sval" id="stat-avg-release">&lt; 5 min</span></div>
-      <div class="stat-row"><span class="slabel">Completed orders (both parties)</span><span class="sval" id="stat-completed">0</span></div>
+      <div class="stat-row"><span class="slabel">Pay within</span><span class="sval" id="stat-pay-within">—</span></div>
+      <div class="stat-row"><span class="slabel">Historical orders</span><span class="sval" id="stat-historical">—</span></div>
+      <div class="stat-row"><span class="slabel">30D average release time</span><span class="sval" id="stat-avg-release">—</span></div>
+      <div class="stat-row"><span class="slabel">Completed orders (both parties)</span><span class="sval" id="stat-completed">—</span></div>
       <div class="stat-row"><span class="slabel">Account signup time</span><span class="sval" id="stat-signup">—</span></div>
     </div>
 
@@ -3020,11 +3020,11 @@
     setText('buy-price', '₹' + price.toFixed(2));
     var sellerName = ad.createdByUsername || ad.advertiser || 'SELLER';
     setText('buy-seller-name', sellerName);
-    setText('buy-terms', ad.remark || ad.terms || ad.remarks || '');
+    setText('buy-terms', ad.remark || ad.terms || ad.remarks || 'This advertiser has not added extra terms.');
     setText('stat-pay-within', (ad.payWindow || 15) + ' minute(s)');
-    setText('stat-historical', 'Buy ' + (ad.completedBuyOrders || 0) + '   Sell ' + (ad.completedSellOrders || 0));
-    setText('stat-avg-release', (ad.avgReleaseTime || '< 5') + ' min');
-    setText('stat-completed', String(ad.completedOrdersBothParties || 0));
+    setText('stat-historical', ad.completedBuyOrders == null ? '—' : 'Buy ' + ad.completedBuyOrders + '   Sell ' + (ad.completedSellOrders || 0));
+    setText('stat-avg-release', ad.avgReleaseTime ? ad.avgReleaseTime + ' min' : '—');
+    setText('stat-completed', ad.completedOrdersBothParties == null ? '—' : String(ad.completedOrdersBothParties));
     var createdAt = ad.createdAt ? new Date(ad.createdAt).toISOString().split('T')[0].replace(/-/g, '.') : '—';
     setText('stat-signup', createdAt);
     var minLim = ad.minLimit || 1000;
@@ -4742,6 +4742,6 @@
     return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 </script>
-<script src="/bx/order-flow.js?v=20261129"></script>
+<script src="/bx/order-flow.js?v=20261129b"></script>
 <script src="js/app.js?v=20261128g" defer></script></body>
 </html>
