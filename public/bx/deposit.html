@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fiat Deposit | Bitcovex</title>
+<link rel="icon" href="/images/bitcovex-logo.png">
+<link rel="stylesheet" href="/bx/bx.css">
+<script src="/bx/bx.js"></script>
+</head>
+<body data-page="deposit">
+<div class="wrap">
+<header id="hd" class="hd"></header>
+<nav id="tabs" class="tabs"></nav>
+<main class="page-bg">
+<div class="hero"><h1>Add funds to Bitcovex</h1><p>Buy USDT with rupees from a P2P seller, or deposit crypto you already hold.</p></div>
+<div class="panel">
+  <h1 class="h-big">Fiat Deposit</h1>
+  <span class="label">INR bank deposit is not available yet</span>
+  <p class="muted">Bitcovex does not accept direct bank deposits. To add funds with rupees, buy USDT from a P2P seller. If you already hold crypto, deposit it to your wallet.</p>
+  <a class="btn" href="/bx/p2p.html">Buy USDT with INR (P2P)</a>
+  <a class="btn ghost" id="cryptoBtn" href="/wallet?page=deposit">Deposit Crypto</a>
+</div>
+</main>
+<footer id="foot" class="foot"></footer>
+</div>
+<script>
+BX.header(false); BX.tabs('deposit'); BX.footer();
+BX.me().then(function (u) { if (!u) document.getElementById('cryptoBtn').href = BX.loginUrl('/wallet?page=deposit'); });
+</script>
+</body>
+</html>

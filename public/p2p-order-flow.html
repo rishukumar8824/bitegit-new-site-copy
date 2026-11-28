@@ -2967,6 +2967,7 @@
       if (currentAd) {
         cacheSelectedAd(currentAd);
         renderBuyForm();
+        if (adId) applyPrefill();
       }
     } catch (e) {
       ensurePreviewAd();
@@ -3005,6 +3006,8 @@
     if (ad.payments && ad.payments.length > 0) {
       setText('selectedPayment', ad.payments[0]);
       var psEl = document.getElementById('paymentSelect');
+      // The chips below replace #selectedPayment, so the choice is kept here too.
+      if (psEl) psEl.dataset.selected = ad.payments[0];
       if (psEl && ad.payments.length > 1) {
         var chipsHtml = ad.payments.map(function(pm, i) {
           return '<span data-pm="'+escHtml(pm)+'" style="cursor:pointer;padding:5px 12px;border-radius:20px;font-size:13px;font-weight:600;border:1.5px solid '+(i===0?'#00b8d4':'rgba(255,255,255,0.15)')+';color:'+(i===0?'#00b8d4':'#aaa')+';background:'+(i===0?'rgba(0,184,212,0.08)':'transparent')+';transition:all 0.15s;">'+escHtml(pm)+'</span>';
@@ -3015,6 +3018,7 @@
           if (!chip) return;
           var selected = chip.getAttribute('data-pm');
           setText('selectedPayment', selected);
+          psEl.dataset.selected = selected;
           psEl.querySelectorAll('[data-pm]').forEach(function(c) {
             var active = c.getAttribute('data-pm') === selected;
             c.style.borderColor = active ? '#00b8d4' : 'rgba(255,255,255,0.15)';
@@ -3039,6 +3043,30 @@
         buyBtn.style.opacity = '0.45';
         buyBtn.style.cursor = 'not-allowed';
       }
+    }
+  }
+
+  // Amount / payment method carried over from the /bx list and One-Click Buy
+  // pages. Applied once, so it never overwrites what the user types afterwards.
+  var _prefillDone = false;
+  function applyPrefill() {
+    if (_prefillDone || !currentAd) return;
+    var q = new URLSearchParams(window.location.search);
+    var amount = Number(q.get('amount'));
+    var pm = String(q.get('pm') || '');
+    var input = document.getElementById('buyAmount');
+    if (!input || (!(amount > 0) && !pm)) return;
+    _prefillDone = true;
+    if (pm) {
+      var chip = Array.prototype.filter.call(document.querySelectorAll('#pmChips [data-pm]'), function(c) {
+        return c.getAttribute('data-pm') === pm;
+      })[0];
+      if (chip) chip.click();
+    }
+    if (amount > 0) {
+      switchTab('fiat');
+      input.value = amount;
+      calcEquiv();
     }
   }
 
@@ -3105,7 +3133,8 @@
       }
     }
 
-    var payment = (document.getElementById('selectedPayment') || {}).textContent || 'UPI';
+    var payment = ((document.getElementById('paymentSelect') || {}).dataset || {}).selected ||
+      (document.getElementById('selectedPayment') || {}).textContent || 'UPI';
 
     if (btn) {
       btn.textContent = 'Creating order...';
