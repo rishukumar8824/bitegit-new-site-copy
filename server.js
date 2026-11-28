@@ -1,6 +1,7 @@
 require('dotenv').config();
 
 const { sendViaProvider } = require('./services/auth-email-service');
+const { toPublicAd } = require('./lib/p2p-public-ad');
 const { createAlertService } = require('./lib/alert-service');
 
 // Nothing was watching console.log/console.error in production — a stuck
@@ -1730,6 +1731,16 @@ async function getP2PUserFromRequest(req, res = null) {
     role: tokenService.normalizeRole(session.role || 'USER'),
     expiresAt
   };
+}
+
+// Id of the logged-in visitor on a public route, or '' for a guest.
+async function getOptionalP2PViewerId(req) {
+  try {
+    const user = await getP2PUserFromRequest(req);
+    return String(user?.id || '').trim();
+  } catch (_) {
+    return '';
+  }
 }
 
 async function requiresP2PUser(req, res, next) {
@@ -4128,8 +4139,10 @@ app.get('/api/p2p/public', async (req, res) => {
       releaseTime: o.releaseTime || '15',
       onlineStatus: (o.lastActiveAt && (Date.now() - new Date(o.lastActiveAt).getTime()) < 300000) ? 'online' : 'offline',
     });
-    const sell_ads = allOffers.filter(o => o.side === 'sell').map(mapAd).sort((a, b) => a.price - b.price);
-    const buy_ads  = allOffers.filter(o => o.side === 'buy').map(mapAd).sort((a, b) => a.price - b.price);
+    const viewerId = await getOptionalP2PViewerId(req);
+    const toAd = (o) => toPublicAd(mapAd(o), viewerId);
+    const sell_ads = allOffers.filter(o => o.side === 'sell').map(toAd).sort((a, b) => a.price - b.price);
+    const buy_ads  = allOffers.filter(o => o.side === 'buy').map(toAd).sort((a, b) => a.price - b.price);
     const payment_methods = ['UPI','PhonePe','Paytm','Google Pay','IMPS','Bank Transfer','Digital eRupee','NEFT','RTGS'];
     return res.json({ status: 'success', data: { sell_ads, buy_ads, payment_methods } });
   } catch (err) {
@@ -4246,7 +4259,7 @@ app.get('/api/p2p/offers', async (req, res) => {
       limit: pageSize,
       hasMore: pageOffset + pageSize < totalCount,
       updatedAt: new Date().toISOString(),
-      offers: enriched
+      offers: await getOptionalP2PViewerId(req).then((viewerId) => enriched.map((offer) => toPublicAd(offer, viewerId)))
     });
   } catch (error) {
     return res.status(500).json({ message: 'Server error while fetching offers.' });
@@ -4317,10 +4330,11 @@ app.get('/api/p2p/ads', async (req, res) => {
       merchantOwnedOnly: true
     });
 
+    const viewerId = await getOptionalP2PViewerId(req);
     return res.json({
       success: true,
       total: offers.length,
-      ads: offers
+      ads: offers.map((offer) => toPublicAd(offer, viewerId))
     });
   } catch (error) {
     return res.status(500).json({ message: 'Server error while fetching ads.' });
@@ -4332,7 +4346,20 @@ app.get('/api/p2p/ads/:adId', async (req, res) => {
   try {
     const offer = await repos.getOfferById(req.params.adId);
     if (!offer) return res.status(404).json({ message: 'Ad not found.' });
-    return res.json({ success: true, ad: offer });
+    return res.json({ success: true, ad: toPublicAd(offer, await getOptionalP2PViewerId(req)) });
+  } catch (error) {
+    return res.status(500).json({ message: 'Server error.' });
+  }
+});
+
+// Reputation of an ad's owner.
+app.get('/api/p2p/ads/:adId/reputation', async (req, res) => {
+  try {
+    const offer = await repos.getOfferById(req.params.adId);
+    const ownerId = String(offer?.createdByUserId || '').trim();
+    const reputation = ownerId ? await repos.getUserReputation(ownerId) : null;
+    if (!reputation) return res.status(404).json({ message: 'Ad not found.' });
+    return res.json(reputation);
   } catch (error) {
     return res.status(500).json({ message: 'Server error.' });
   }
