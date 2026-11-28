@@ -3102,39 +3102,11 @@ app.get('/api/wallet/summary', requiresP2PUser, async (req, res) => {
   }
 });
 
-// Spot ↔ Funding internal transfer. "Funding" is the same locked balance the
-// P2P security-deposit feature uses (lockFunds/unlockFunds) — no separate
-// funding ledger exists, so this just moves money between available/locked.
-app.post('/api/wallet/transfer', requiresP2PUser, async (req, res) => {
-  try {
-    const amount = Number(req.body?.amount);
-    const direction = String(req.body?.direction || '').trim();
-    if (!Number.isFinite(amount) || amount <= 0) {
-      return res.status(400).json({ success: false, message: 'Enter a valid amount.' });
-    }
-    if (!['spot_to_funding', 'funding_to_spot'].includes(direction)) {
-      return res.status(400).json({ success: false, message: 'Invalid transfer direction.' });
-    }
-    const userId = req.p2pUser.id;
-    const reference = {
-      type: 'wallet_transfer',
-      currency: 'USDT',
-      username: req.p2pUser.username,
-      metadata: { direction }
-    };
-    const wallet =
-      direction === 'spot_to_funding'
-        ? await walletService.lockFunds(userId, amount, reference)
-        : await walletService.unlockFunds(userId, amount, reference);
-    return res.json({ success: true, message: 'Transfer successful.', wallet });
-  } catch (error) {
-    const knownStatus = Number(error?.status || 0);
-    if (knownStatus >= 400 && knownStatus < 500) {
-      return res.status(knownStatus).json({ success: false, message: String(error.message || 'Transfer failed.') });
-    }
-    console.error('[wallet-transfer]', error);
-    return res.status(500).json({ success: false, message: 'Server error while processing transfer.' });
-  }
+// Spot <-> Funding transfer is switched off. "Funding" would be the same locked balance that holds
+// P2P escrow, merchant deposits and pending withdrawals, so moving it back to Spot must never be
+// allowed without checking what that balance is committed to.
+app.post('/api/wallet/transfer', requiresP2PUser, (req, res) => {
+  return res.status(503).json({ success: false, message: 'Wallet transfer is not available right now.' });
 });
 
 const WALLET_CONVERT_COINS = new Set(['USDT', 'BTC', 'ETH', 'BNB', 'XRP']);
@@ -4694,58 +4666,29 @@ app.patch('/api/p2p/offers/:offerId', requiresP2PUser, async (req, res) => {
       return res.status(400).json({ message: 'Status must be ACTIVE or PAUSED.' });
     }
 
-    // Changing how much USDT this ad offers has to move real escrow, not just
-    // rewrite the ad document — increasing it locks the extra funds (capped
-    // by the seller's actual available balance), decreasing it frees the
-    // difference back. Previously totalAmount only ever got written to the
-    // offer doc with no wallet-side effect, so a seller could edit an ad up
-    // to any amount regardless of what they actually held.
+    // Changing how much USDT this ad offers moves real escrow (see resizeAd).
     if (totalAmount !== undefined && totalAmount !== null && totalAmount !== '') {
       const newAmount = Number(totalAmount);
       if (!Number.isFinite(newAmount) || newAmount <= 0) {
         return res.status(400).json({ message: 'Total amount must be a positive number.' });
       }
-      const currentLocked = Number(offer.escrowLockedAmount || offer.availableAmount || offer.available || 0);
-      const delta = newAmount - currentLocked;
-      if (delta > 0) {
+      // Older clients send the ad's first total back unchanged with every edit.
+      const echoed = req.body.amountIsRemaining !== true && newAmount === Number(offer.totalAmount ?? offer.escrowLockedAmount);
+      if (!echoed) {
         try {
-          await walletService.lockFunds(userId, delta, {
-            type: 'trade_sell',
-            currency: offer.asset || 'USDT',
-            username: req.p2pUser.username,
-            referenceId: `p2p_ad_edit_lock_${offerId}_${Date.now()}`,
-            metadata: { offerId }
-          });
-        } catch (lockErr) {
-          const lockMsg = String(lockErr?.message || '').toLowerCase();
-          if (lockMsg.includes('insufficient')) {
-            let stillAvailable = 0;
-            try {
-              const w = await walletService.getWallet(userId);
-              stillAvailable = Number(w?.availableBalance ?? w?.balance ?? 0);
-            } catch (_) {}
-            return res.status(400).json({
-              message: `Insufficient USDT balance — you only have ${stillAvailable} USDT available to add.`
-            });
+          await walletService.resizeAd(userId, offerId, newAmount);
+        } catch (error) {
+          if (error.code === 'INSUFFICIENT_BALANCE') {
+            const wallet = await walletService.getWallet(userId).catch(() => null);
+            return res.status(400).json({ message: `Insufficient USDT balance — you only have ${Number(wallet?.availableBalance ?? wallet?.balance ?? 0)} USDT available to add.` });
           }
-          throw lockErr;
-        }
-      } else if (delta < 0) {
-        try {
-          await walletService.unlockFunds(userId, -delta, {
-            type: 'p2p_ad_unlock',
-            currency: offer.asset || 'USDT',
-            username: req.p2pUser.username,
-            referenceId: `p2p_ad_edit_unlock_${offerId}_${Date.now()}`,
-            metadata: { offerId }
-          });
-        } catch (unlockErr) {
-          console.error('[p2p-offer-edit] failed to unlock escrow funds', offerId, unlockErr);
+          if (error.status && error.status < 500) return res.status(error.status).json({ message: error.message });
+          throw error;
         }
       }
     }
 
-    const updated = await repos.updateOffer(offerId, userId, { price, minLimit, maxLimit, payments, status, remark, totalAmount, releaseTime });
+    const updated = await repos.updateOffer(offerId, userId, { price, minLimit, maxLimit, payments, status, remark, releaseTime });
     if (!updated) return res.status(404).json({ message: 'Update failed.' });
     return res.json({ offer: updated });
   } catch (err) {
@@ -4765,24 +4708,13 @@ app.delete('/api/p2p/offers/:offerId', requiresP2PUser, async (req, res) => {
     const activeOrders = await repos.listP2PLiveOrders({ asset: offer.asset, side: offer.side });
     const hasActive = activeOrders.some(o => (o.adId === offerId || o.offerId === offerId) && ['CREATED','PAYMENT_SENT','DISPUTED'].includes(o.status));
     if (hasActive) return res.status(409).json({ message: 'Cannot delete ad with active orders.' });
-    const deleted = await repos.deleteOffer(offerId, userId);
-    if (!deleted) return res.status(404).json({ message: 'Delete failed.' });
-
-    // Release the USDT that was escrow-locked when this ad was created —
-    // deleteOffer() only flips the status flag, it never touched the wallet.
-    const lockedAmount = Number(offer.escrowLockedAmount || offer.availableAmount || offer.available || 0);
-    if (lockedAmount > 0) {
-      try {
-        await walletService.unlockFunds(userId, lockedAmount, {
-          type: 'p2p_ad_unlock',
-          currency: offer.asset || 'USDT',
-          username: req.p2pUser.username,
-          referenceId: `p2p_ad_unlock_${offerId}`,
-          metadata: { offerId, adType: offer.adType || offer.type }
-        });
-      } catch (unlockError) {
-        console.error('[p2p-offer-delete] failed to unlock escrow funds', offerId, unlockError);
-      }
+    // Marks the ad deleted and returns the USDT it still holds.
+    try {
+      await walletService.closeAd(userId, offerId);
+    } catch (error) {
+      if (error.code === 'AD_NOT_AVAILABLE') return res.status(404).json({ message: 'Delete failed.' });
+      console.error('[p2p-offer-delete] failed to close ad', offerId, error.message);
+      return res.status(500).json({ message: 'Server error.' });
     }
 
     return res.json({ success: true });

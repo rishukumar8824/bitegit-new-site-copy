@@ -1433,7 +1433,8 @@ async function openEditAdModal(offerId) {
     }).join('');
   }
 
-  var totalVal = o.totalAmount || o.available || o.availableAmount || '';
+  // what is still for sale, not the amount the ad started with
+  var totalVal = o.availableAmount ?? o.available ?? '';
   var currentLocked = Number(o.escrowLockedAmount || o.availableAmount || o.available || 0);
   var availableBalance = 0;
   try {
@@ -1457,7 +1458,7 @@ async function openEditAdModal(offerId) {
       <div class="edit-ad-body">
         <label class="edit-ad-label">Price (INR per USDT)</label>
         <input id="eadPrice" type="number" inputmode="decimal" class="edit-ad-input" value="${o.price || ''}" placeholder="Enter price"/>
-        <label class="edit-ad-label">Total Amount (USDT)</label>
+        <label class="edit-ad-label">Amount available in this ad (USDT)</label>
         <input id="eadTotal" type="number" inputmode="decimal" class="edit-ad-input" value="${totalVal}" max="${maxTotal}" placeholder="e.g. 500"/>
         <p style="font-size:11px;color:#8a8f8f;margin:2px 0 0;">Max ${maxTotal.toFixed(2)} USDT (your available balance)</p>
         <label class="edit-ad-label">Min Limit (INR)</label>
@@ -1514,7 +1515,7 @@ async function submitEditAd(offerId) {
     return;
   }
   const body = { price, minLimit, maxLimit, payments, remark, releaseTime };
-  if (totalAmount) body.totalAmount = totalAmount;
+  if (totalAmount && totalAmount !== Number(totalInput.defaultValue)) { body.totalAmount = totalAmount; body.amountIsRemaining = true; }
   try {
     const res = await fetch(`/api/p2p/offers/${offerId}`, {
       method: 'PATCH',
