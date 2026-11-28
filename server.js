@@ -4214,8 +4214,14 @@ app.get('/api/p2p/offers', async (req, res) => {
     const totalCount = filtered.length;
     const paginated = filtered.slice(pageOffset, pageOffset + pageSize);
 
-    // Keep list responses light. Offer cards already fall back to offer-level metrics,
-    // so avoid per-card reputation DB lookups here to reduce mobile card load time.
+    // One query for the whole page of cards, to keep the list quick. If it fails
+    // the cards fall back to the ad's own numbers.
+    let merchantStats = new Map();
+    try {
+      merchantStats = await repos.getMerchantOrderStats(paginated.map((offer) => offer.createdByUserId));
+    } catch (error) {
+      console.error('[p2p-offers] merchant order stats failed:', error.message);
+    }
     const enriched = paginated.map((offer) => {
       const userId = String(offer.createdByUserId || '').trim();
       const advertiserName = String(offer.advertiser || '').trim();
@@ -4242,8 +4248,11 @@ app.get('/api/p2p/offers', async (req, res) => {
       const _baseIdx = _advStr.split('').reduce(function(a, c) { return a + c.charCodeAt(0); }, 0) % _baseCounts.length;
       const baseOrders = offer.baseOrders != null ? offer.baseOrders : _baseCounts[_baseIdx];
 
+      const stats = merchantStats.get(userId);
+
       return {
         ...offer,
+        ...(stats ? { orders: stats.completed, completionRate: stats.completionRate } : {}),
         merchantBadge,
         merchantBadges,
         baseOrders,
