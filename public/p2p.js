@@ -1637,7 +1637,7 @@ function syncMobProfile() {
     emailChip.textContent = isEmailVerified ? '\u2713 Email' : 'Verify Email';
     emailChip.style.cssText = isEmailVerified
       ? 'background:rgba(22,199,132,.15);border-color:rgba(22,199,132,.4);color:#16c784;cursor:default;'
-      : 'background:rgba(168,255,62,.1);border-color:rgba(168,255,62,.3);color:#a8ff3e;cursor:pointer;';
+      : 'background:rgba(247,166,0,.1);border-color:rgba(247,166,0,.3);color:#f7a600;cursor:pointer;';
   }
   var chips = s.querySelectorAll('.mob-verify-chip');
   if (chips[2]) {
@@ -1831,7 +1831,7 @@ async function loadProfilePanel(options = {}) {
       kycBadge.style.cssText = 'font-size:0.62rem;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(22,199,132,0.15);border:1px solid rgba(22,199,132,0.35);color:#16c784;margin-left:6px;';
     } else if (currentKycStatus === 'PENDING_REVIEW') {
       kycBadge.textContent = 'Under Review';
-      kycBadge.style.cssText = 'font-size:0.62rem;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(168,255,62,0.12);border:1px solid rgba(168,255,62,0.3);color:#a8ff3e;margin-left:6px;';
+      kycBadge.style.cssText = 'font-size:0.62rem;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(247,166,0,0.12);border:1px solid rgba(247,166,0,0.3);color:#f7a600;margin-left:6px;';
     } else if (currentKycStatus === 'REJECTED') {
       kycBadge.textContent = 'Rejected';
       kycBadge.style.cssText = 'font-size:0.62rem;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(246,70,93,0.15);border:1px solid rgba(246,70,93,0.3);color:#f6465d;margin-left:6px;cursor:pointer;';
@@ -4237,7 +4237,7 @@ function updateOrderUi(order) {
     timerLabel.style.color = '';
     if (isCreated && isBuyer)        { timerLabel.textContent = 'Pay before timer expires'; }
     else if (isCreated && isSeller)  { timerLabel.textContent = 'Waiting for buyer payment'; }
-    else if (isPaid && isSeller)     { timerLabel.textContent = 'Release payment to buyer'; timerLabel.style.color = '#a8ff3e'; }
+    else if (isPaid && isSeller)     { timerLabel.textContent = 'Release payment to buyer'; timerLabel.style.color = '#f7a600'; }
     else if (isPaid && isBuyer)      { timerLabel.textContent = 'Waiting for seller to release'; }
     else if (isDisputed)             { timerLabel.textContent = 'Appeal under review'; timerLabel.style.color = '#f6465d'; }
     else                             { timerLabel.textContent = ''; }
@@ -4265,7 +4265,7 @@ document.addEventListener('click', function(e) {
   if (!star) return;
   _selectedStars = parseInt(star.dataset.star);
   document.querySelectorAll('#ratingStars [data-star]').forEach(function(s){
-    s.style.color = parseInt(s.dataset.star) <= _selectedStars ? '#a8ff3e' : '#555';
+    s.style.color = parseInt(s.dataset.star) <= _selectedStars ? '#f7a600' : '#555';
   });
 });
 (function(){
@@ -4565,7 +4565,7 @@ function renderCounterpartyReputation(rep) {
   if (rep.completionRate != null) parts.push(rep.completionRate + '% completion');
   if (rep.avgStars != null) parts.push('★ ' + rep.avgStars);
   meta.textContent = parts.join('  ·  ');
-  meta.style.color = rep.onlineStatus === 'online' ? '#2ebd85' : rep.onlineStatus === 'away' ? '#a8ff3e' : 'rgba(255,255,255,0.4)';
+  meta.style.color = rep.onlineStatus === 'online' ? '#2ebd85' : rep.onlineStatus === 'away' ? '#f7a600' : 'rgba(255,255,255,0.4)';
 }
 
 function openOrder(order, opts) {
@@ -4823,7 +4823,7 @@ function renderMobileActiveOrders() {
         '<span class="status-pill ' + statusCls + '">' + statusTxt + '</span>' +
       '</div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem 1rem;font-size:0.87rem;margin-bottom:0.75rem;">' +
-        '<div><span style="color:rgba(255,255,255,0.45);">Type</span><br/><strong style="color:' + (sideLabel==='BUY'?'#16a34a':'#a8ff3e') + ';">' + sideLabel + ' ' + escapeHtml(order.asset || 'USDT') + '</strong></div>' +
+        '<div><span style="color:rgba(255,255,255,0.45);">Type</span><br/><strong style="color:' + (sideLabel==='BUY'?'#16a34a':'#f7a600') + ';">' + sideLabel + ' ' + escapeHtml(order.asset || 'USDT') + '</strong></div>' +
         '<div><span style="color:rgba(255,255,255,0.45);">Amount</span><br/><strong>' + amtLabel + '</strong></div>' +
         '<div><span style="color:rgba(255,255,255,0.45);">Price</span><br/><strong>₹' + formatNumber(order.price || 0) + '</strong></div>' +
         '<div><span style="color:rgba(255,255,255,0.45);">Payment</span><br/><strong>' + escapeHtml(order.paymentMethod || '--') + '</strong></div>' +
@@ -4883,7 +4883,7 @@ async function loadMobileOrderHistory() {
           '<span class="status-pill ' + statusCls + '">' + statusTxt + '</span>' +
         '</div>' +
         '<div style="display:flex;justify-content:space-between;font-size:0.87rem;">' +
-          '<span><strong style="color:' + (sideLabel==='BUY'?'#16a34a':'#a8ff3e') + ';">' + sideLabel + '</strong> ₹' + formatNumber(order.amountInr || 0) + '</span>' +
+          '<span><strong style="color:' + (sideLabel==='BUY'?'#16a34a':'#f7a600') + ';">' + sideLabel + '</strong> ₹' + formatNumber(order.amountInr || 0) + '</span>' +
           '<span style="color:rgba(255,255,255,0.4);">' + date + '</span>' +
         '</div>' +
       '</article>';
@@ -4918,8 +4918,8 @@ function switchMobileOrderTab(tab) {
   if (tabs) {
     tabs.querySelectorAll('[data-order-filter]').forEach(function(btn) {
       var isActive = btn.dataset.orderFilter === tab;
-      btn.style.color = isActive ? '#a8ff3e' : 'rgba(255,255,255,0.5)';
-      btn.style.borderBottom = isActive ? '2px solid #a8ff3e' : '2px solid transparent';
+      btn.style.color = isActive ? '#f7a600' : 'rgba(255,255,255,0.5)';
+      btn.style.borderBottom = isActive ? '2px solid #f7a600' : '2px solid transparent';
       btn.style.fontWeight = isActive ? '600' : '400';
     });
   }
@@ -4993,7 +4993,7 @@ function _ordCard(order) {
   var status = String(order.status || '').toUpperCase();
   var isEnded = ['RELEASED','COMPLETED','CANCELLED','CANCELED','EXPIRED'].indexOf(status) !== -1;
   var _statusLabel = { CREATED:'In Progress', PAYMENT_SENT:'Payment Sent', PAID:'Payment Sent', RELEASED:'Completed', COMPLETED:'Completed', CANCELLED:'Cancelled', CANCELED:'Cancelled', EXPIRED:'Expired', DISPUTED:'Disputed' }[status] || status;
-  var _statusColor = { CREATED:'#a8ff3e', PAYMENT_SENT:'#F68F15', PAID:'#F68F15', RELEASED:'#2ebd85', COMPLETED:'#2ebd85', CANCELLED:'rgba(255,255,255,0.35)', CANCELED:'rgba(255,255,255,0.35)', EXPIRED:'rgba(255,255,255,0.35)', DISPUTED:'#f6465d' }[status] || '#fff';
+  var _statusColor = { CREATED:'#f7a600', PAYMENT_SENT:'#F68F15', PAID:'#F68F15', RELEASED:'#2ebd85', COMPLETED:'#2ebd85', CANCELLED:'rgba(255,255,255,0.35)', CANCELED:'rgba(255,255,255,0.35)', EXPIRED:'rgba(255,255,255,0.35)', DISPUTED:'#f6465d' }[status] || '#fff';
   var statusBadge = '<span style="font-size:11px;font-weight:600;color:'+_statusColor+';">'+_statusLabel+'</span>';
   var chatBtn = '<a href="'+chatUrl+'" class="ord-open-link" data-order-id="'+rawIdAttr+'" data-open-chat="1" data-url="'+chatUrl+'" style="display:flex;align-items:center;gap:5px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:8px;padding:5px 12px;color:rgba(255,255,255,0.8);font-size:12px;text-decoration:none;-webkit-tap-highlight-color:rgba(246,143,21,0.15);">'+
     '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Chat</a>';
@@ -5061,7 +5061,7 @@ function _setOrdSubPill(activeId, inactiveIds) {
     var el = document.getElementById(id);
     if (!el) return;
     var isActive = id === activeId;
-    el.style.background = isActive ? '#fff' : 'rgba(255,255,255,0.08)';
+    el.style.background = isActive ? '#f7a600' : 'rgba(255,255,255,0.08)';
     el.style.color = isActive ? '#000' : 'rgba(255,255,255,0.6)';
     el.style.fontWeight = isActive ? '600' : '400';
   });
@@ -5096,12 +5096,12 @@ function switchOrdMain(tab) {
   var tabPend = document.getElementById('ordTabPending');
   var tabEnd = document.getElementById('ordTabEnded');
   if (tabPend) {
-    tabPend.style.borderBottomColor = tab === 'pending' ? '#a8ff3e' : 'transparent';
+    tabPend.style.borderBottomColor = tab === 'pending' ? '#f7a600' : 'transparent';
     tabPend.style.color = tab === 'pending' ? '#fff' : 'rgba(255,255,255,0.4)';
     tabPend.style.fontWeight = tab === 'pending' ? '700' : '500';
   }
   if (tabEnd) {
-    tabEnd.style.borderBottomColor = tab === 'ended' ? '#a8ff3e' : 'transparent';
+    tabEnd.style.borderBottomColor = tab === 'ended' ? '#f7a600' : 'transparent';
     tabEnd.style.color = tab === 'ended' ? '#fff' : 'rgba(255,255,255,0.4)';
     tabEnd.style.fontWeight = tab === 'ended' ? '700' : '500';
   }
@@ -7916,7 +7916,7 @@ function submitKycAdvance() {
         });
       }
       var badge = document.getElementById('kycStatusBadge');
-      if(badge){ badge.textContent='Under Review'; badge.style.cssText='font-size:0.62rem;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(168,255,62,0.12);border:1px solid rgba(168,255,62,0.3);color:#a8ff3e;margin-left:6px;'; }
+      if(badge){ badge.textContent='Under Review'; badge.style.cssText='font-size:0.62rem;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(247,166,0,0.12);border:1px solid rgba(247,166,0,0.3);color:#f7a600;margin-left:6px;'; }
       if(btn){ btn.textContent='Submitted for Review ✓'; }
       loadProfilePanel({ refreshWallet: true });
       setTimeout(function() {
@@ -8248,12 +8248,44 @@ window.deleteMobAd = async function(offerId) {
     else if (hash === 'profile-payment') { openPaymentMethodsScreen(); }
     else if (hash === 'profile-payment-add') { openPaymentMethodPickerScreen(); }
     else if (hash === 'orders') { _mobOpenedViaDeepLink = cameFromDeepLink; showMobScreen('mobOrdersScreen'); }
+    else if (hash === 'post' || hash === 'ads') { openAdsFromLink(hash, cameFromDeepLink); }
+    // /p2p-classic has no ad list of its own on phones: that is the /p2p page.
+    else if ((!hash || hash === 'p2p') && window.location.pathname === '/p2p-classic' && !window.location.search && isMobileViewport()) {
+      window.location.replace('/p2p');
+    }
     else if (hash === 'buy') { setTimeout(function(){ var t = document.querySelector('.gt-side-tab[data-side="buy"],.side-tab[data-side="buy"]'); if(t) t.click(); }, 200); }
     else if (hash === 'deposit') { _mobOpenedViaDeepLink = cameFromDeepLink; showMobScreen('mobProfileScreen'); setTimeout(function(){ loadProfilePanel && loadProfilePanel(); }, 300); }
     else if (hash === 'withdraw') { setTimeout(function(){ if(typeof openWithdrawModal==='function') openWithdrawModal(); }, 400); }
     else if (hash === 'support') { setTimeout(function(){ showMobScreen('mobSupportScreen'); }, 200); }
     else if (hash === 'transfer') { setTimeout(function(){ var t = document.querySelector('.gt-side-tab[data-side="buy"],.side-tab[data-side="buy"]'); if(t) t.click(); }, 200); }
   })();
+
+  // /p2p-classic#post and #ads: go straight to the Post Ad screen (or log in first),
+  // keeping the ad list underneath out of sight while the account is checked.
+  async function openAdsFromLink(hash, cameFromDeepLink) {
+    if (!isMobileViewport()) {
+      var section = document.getElementById('ads');
+      if (section) setTimeout(function() { section.scrollIntoView(); }, 400);
+      return;
+    }
+    document.body.style.visibility = 'hidden';
+    try {
+      var res = await fetch('/api/p2p/me', { credentials: 'include', cache: 'no-store' });
+      var data = await res.json();
+      if (res.ok && !data.loggedIn) {
+        window.location.replace('/login?redirect=' + encodeURIComponent('/p2p-classic#' + hash));
+        return;
+      }
+      if (!currentUser && data.user) currentUser = normalizeCurrentUserPayload(data.user);
+      _mobOpenedViaDeepLink = cameFromDeepLink;
+      await handlePostAdTabClick();
+      var myAds = document.querySelector('.mob-ptab[data-ptab="myads"]');
+      if (hash === 'ads' && myAds) myAds.click();
+    } catch (_) {
+      showMobScreen('mobPostAdScreen');
+    }
+    document.body.style.visibility = '';
+  }
 
   // Unified click handler — nav tabs + back + KYC actions
   document.addEventListener('click', function(e) {
@@ -8269,6 +8301,7 @@ window.deleteMobAd = async function(offerId) {
       if (mob === 'profile') { showMobScreen('mobProfileScreen'); setTimeout(function(){ loadProfilePanel && loadProfilePanel(); refreshCurrentUserKyc && refreshCurrentUserKyc(); }, 200); }
       else if (mob === 'orders') showMobScreen('mobOrdersScreen');
       else if (mob === 'post') { handlePostAdTabClick(); }
+      else if (window.location.pathname === '/p2p-classic') window.location.href = '/p2p';
       else hideMobScreens();
       return;
     }
@@ -8281,6 +8314,8 @@ window.deleteMobAd = async function(offerId) {
       if (_mobOpenedViaDeepLink) {
         _mobOpenedViaDeepLink = false;
         history.back();
+      } else if (window.location.pathname === '/p2p-classic') {
+        window.location.href = '/p2p';
       } else {
         hideMobScreens();
       }
