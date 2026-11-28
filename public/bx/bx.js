@@ -260,7 +260,7 @@
 
   // every page with this shell can open the deposit panel
   var deposit = document.createElement('script');
-  deposit.src = '/bx/deposit-sheet.js?v=20261128e';
+  deposit.src = '/bx/deposit-sheet.js?v=20261128g';
   document.head.appendChild(deposit);
 
   window.BX = { esc: esc, num: num, api: api, me: me, offers: offers, lastOffers: lastOffers,safeRedirect: safeRedirect, loginUrl: loginUrl,

@@ -73,11 +73,13 @@
     if (!document.getElementById('cvxDepStyle')) {
       var style = document.createElement('style');
       style.id = 'cvxDepStyle';
+      style.setAttribute('data-theme-aware', '');
       style.textContent = CSS;
       document.head.appendChild(style);
     }
     root = document.createElement('div');
     root.id = 'cvxDep';
+    root.setAttribute('data-theme-aware', '');
     root.innerHTML = '<div class="dp" role="dialog" aria-modal="true" aria-label="Select Payment Method">' +
       '<div class="dp-head"><h2>Select Payment Method</h2><button type="button" class="dp-x" aria-label="Close">✕</button></div>' +
       '<h3>Already have crypto</h3>' +

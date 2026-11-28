@@ -591,6 +591,19 @@
       });
       panel.appendChild(navScroll);
 
+      // ── Light / dark switch (pages that load theme-light.js) ──
+      if (window.CVXTheme) {
+        const isDark = window.CVXTheme.get() === 'dark';
+        const themeRow = document.createElement('button');
+        themeRow.type = 'button';
+        themeRow.setAttribute('role', 'switch');
+        themeRow.setAttribute('aria-checked', String(isDark));
+        themeRow.style.cssText = 'display:flex;width:100%;flex-shrink:0;align-items:center;justify-content:space-between;padding:15px 20px;color:#eaecef;font-size:16px;font-weight:500;background:none;border:none;border-top:1px solid rgba(255,255,255,0.07);font-family:inherit;cursor:pointer;';
+        themeRow.innerHTML = '<span>Dark Theme</span><span style="width:36px;height:20px;border-radius:20px;position:relative;background:' + (isDark ? '#ff9c2e' : '#8b9096') + ';"><span style="position:absolute;top:3px;left:' + (isDark ? '19px' : '3px') + ';width:14px;height:14px;border-radius:50%;background:#fff;" data-theme-aware></span></span>';
+        themeRow.addEventListener('click', () => window.CVXTheme.set(isDark ? 'light' : 'dark'));
+        panel.appendChild(themeRow);
+      }
+
       // ── APP Download bottom button ──
       const appBtn = document.createElement('a');
       appBtn.href = '#';
@@ -619,7 +632,7 @@
     if (!heroWrap || !heroLink) return;
 
     const depositScript = document.createElement('script');
-    depositScript.src = '/bx/deposit-sheet.js?v=20261128e';
+    depositScript.src = '/bx/deposit-sheet.js?v=20261128g';
     document.head.appendChild(depositScript);
 
     const marker = document.createElement('span');
