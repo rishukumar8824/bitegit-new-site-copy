@@ -2134,10 +2134,8 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       throw new Error('Order not found');
     }
 
-    const released = await walletService.releaseOrder(order.id, {
-      userId: String(order.sellerUserId || ''),
-      username: `admin:${actor.email}`
-    });
+    const label = String(actor?.email || actor?.username || actor?.id || 'admin');
+    const released = await walletService.releaseOrder(order.id, null, { admin: { label } });
 
     return released;
   }

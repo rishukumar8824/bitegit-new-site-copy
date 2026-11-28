@@ -4950,36 +4950,27 @@ app.post('/api/merchant/apply', requiresP2PUser, async (req, res) => {
 });
 
 // ── Admin: P2P Release Escrow (direct) ────────────────────────────────────────
+// Tell both sides' open screens that support changed an order.
+function broadcastAdminOrderChange(order) {
+  try {
+    const normalizedOrder = normalizeOrderState(order);
+    broadcastOrderEvent(order.id, 'order_update', { order: normalizedOrder });
+    broadcastOrderEvent(order.id, 'message_update', { messages: toClientMessages(order.messages || []) });
+    broadcastParticipantOrderEvent(order, 'orders_refresh', { order: normalizedOrder, orderId: order.id, status: order.status });
+  } catch (_) { /* live updates are best effort */ }
+}
+
 app.post('/api/admin/p2p/orders/:orderId/admin-release', requiresAdminSession, async (req, res) => {
   try {
     const orderId = String(req.params.orderId || '').trim();
-    const { p2pOrders, wallets } = getCollections();
-    const order = await p2pOrders.findOne({ id: orderId });
-    if (!order) return res.status(404).json({ message: 'Order not found.' });
-    const now = Date.now();
-    const adminLabel = process.env.ADMIN_EMAIL || 'admin';
-    // Credit buyer wallet
-    const buyerId = String(order.buyerUserId || '');
-    const asset = String(order.asset || 'USDT');
-    const amount = Number(order.assetAmount || order.escrowAmount || 0);
-    if (buyerId && amount > 0) {
-      await wallets.updateOne(
-        { userId: buyerId },
-        { $inc: { [`balances.${asset}`]: amount }, $set: { updatedAt: now } },
-        { upsert: true }
-      );
-    }
-    // Update order status + push system message
-    await p2pOrders.updateOne({ id: orderId }, {
-      $set: { status: 'RELEASED', releasedAt: now, releasedByAdmin: adminLabel, updatedAt: now },
-      $push: { messages: { id: 'msg_' + now + '_release', sender: 'system', senderRole: 'system',
-        text: 'Escrow released by admin. Funds credited to buyer.', createdAt: now } }
-    });
-    const updated = await p2pOrders.findOne({ id: orderId });
-    return res.json({ message: 'Escrow released.', order: updated });
+    const label = req.adminAuth?.adminEmail || process.env.ADMIN_EMAIL || 'admin';
+    // Same guarded release the seller uses: takes the escrow from the seller, pays the buyer once.
+    const order = await walletService.releaseOrder(orderId, null, { admin: { label, finalStatus: 'RELEASED' } });
+    broadcastAdminOrderChange(order);
+    return res.json({ message: 'Escrow released.', order });
   } catch (err) {
-    console.error('[admin-release]', err);
-    return res.status(500).json({ message: err.message || 'Server error.' });
+    console.error('[admin-release]', err && err.message);
+    return res.status(err?.status || 500).json({ message: err?.message || 'Server error.' });
   }
 });
 
@@ -7020,7 +7011,7 @@ app.post('/api/admin/p2p/orders/:orderId/release', requiresAdminSession, async (
     const actor = { id: req.adminUser?.id, username: req.adminUser?.username };
     await adminStore.manualReleaseEscrow(req.params.orderId, actor);
     return res.json({ ok: true });
-  } catch (e) { return res.status(500).json({ message: 'Failed to release escrow', error: e.message }); }
+  } catch (e) { return res.status(e?.status || 500).json({ message: e?.message || 'Failed to release escrow', error: e.message }); }
 });
 
 app.post('/api/admin/p2p/orders/:orderId/freeze', requiresAdminSession, async (req, res) => {
@@ -7041,38 +7032,12 @@ app.post('/api/admin/p2p/orders/:orderId/resolve-dispute', requiresAdminSession,
     if (!['buyer', 'seller'].includes(winner)) {
       return res.status(400).json({ message: 'winner must be "buyer" or "seller".' });
     }
-    const { p2pOrders, wallets } = getCollections();
+    const { p2pOrders } = getCollections();
     const order = await p2pOrders.findOne({ id: orderId });
     if (!order) return res.status(404).json({ message: 'Order not found.' });
     if (order.status !== 'DISPUTED') return res.status(400).json({ message: 'Order is not under dispute.' });
 
-    const now = Date.now();
-    const adminLabel = req.adminAuth?.adminEmail || process.env.ADMIN_EMAIL || 'admin';
-    const escrowAmount = Number(order.escrowAmount || order.assetAmount || 0);
-    const asset = String(order.asset || 'USDT');
-
-    if (winner === 'buyer') {
-      // Credit buyer's available balance
-      const buyerId = String(order.buyerUserId || order.buyerId || '');
-      if (buyerId && escrowAmount > 0) {
-        await wallets.updateOne(
-          { userId: buyerId },
-          { $inc: { availableBalance: escrowAmount, balance: escrowAmount }, $set: { updatedAt: now } },
-          { upsert: true }
-        );
-      }
-    } else {
-      // Return escrow to seller's available balance (unlock from p2pLocked)
-      const sellerId = String(order.sellerUserId || order.sellerId || '');
-      if (sellerId && escrowAmount > 0) {
-        await wallets.updateOne(
-          { userId: sellerId },
-          { $inc: { availableBalance: escrowAmount, balance: escrowAmount, p2pLocked: -escrowAmount, lockedBalance: -escrowAmount }, $set: { updatedAt: now } },
-          { upsert: true }
-        );
-      }
-    }
-
+    const label = req.adminAuth?.adminEmail || process.env.ADMIN_EMAIL || 'admin';
     const winnerLabel = winner === 'buyer'
       ? (order.buyerUsername || 'Buyer')
       : (order.sellerUsername || 'Seller');
@@ -7080,35 +7045,15 @@ app.post('/api/admin/p2p/orders/:orderId/resolve-dispute', requiresAdminSession,
       ? `Dispute resolved in favor of ${winnerLabel}. Admin note: ${resolution}`
       : `Dispute resolved in favor of ${winnerLabel}.`;
 
-    await p2pOrders.updateOne(
-      { id: orderId },
-      {
-        $set: {
-          status: 'RESOLVED',
-          disputeStatus: 'RESOLVED',
-          disputeWinner: winner,
-          disputeResolution: resolution || '',
-          resolvedAt: now,
-          resolvedByAdmin: adminLabel,
-          updatedAt: now
-        },
-        $push: {
-          messages: {
-            id: `msg_${now}_resolve`,
-            sender: 'Support',
-            senderName: 'BX Support',
-            senderRole: 'admin',
-            text: resolvedMsg,
-            createdAt: now
-          }
-        }
-      }
-    );
+    const resolved = winner === 'buyer'
+      ? await walletService.releaseOrder(orderId, null, { admin: { label, note: resolution, finalStatus: 'RESOLVED', message: resolvedMsg } })
+      : await walletService.resolveDisputeForSeller(orderId, { label, note: resolution, message: resolvedMsg });
+    broadcastAdminOrderChange(resolved);
 
     return res.json({ ok: true, winner, message: `Dispute resolved. ${winnerLabel} wins.` });
   } catch (e) {
-    console.error('[resolve-dispute]', e);
-    return res.status(500).json({ message: 'Failed to resolve dispute: ' + (e.message || 'Unknown') });
+    console.error('[resolve-dispute]', e && e.message);
+    return res.status(e?.status || 500).json({ message: 'Failed to resolve dispute: ' + (e.message || 'Unknown') });
   }
 });
 
