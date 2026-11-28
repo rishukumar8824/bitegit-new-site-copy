@@ -586,6 +586,13 @@ app.use((req, res, next) => {
   next();
 });
 
+// Help Center. Registered before express.static, which would otherwise answer
+// /support-center/ with the old single-page app whose API this server does not have.
+app.get(['/help', '/support', '/help-center', '/support-center', '/support-center/index.html'], (req, res) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.sendFile(path.join(__dirname, 'public', 'bx', 'help.html'));
+});
+
 app.use(express.static(path.join(__dirname, 'public'), {
   etag: false,
   maxAge: 0,
