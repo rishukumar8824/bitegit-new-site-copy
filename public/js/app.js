@@ -510,7 +510,8 @@
       // ── Top bar: logo + X ──
       const topBar = document.createElement('div');
       topBar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:14px 16px;flex-shrink:0;';
-      const logoEl = makeGemSVG('22', '26');
+      const logoEl = makeGemSVG('32');
+      logoEl.src = '/bx/logo.png'; // the bare mark: as large as in the new pages' headers
       logoEl.style.color = 'white';
       const closeBtn = document.createElement('button');
       closeBtn.innerHTML = `<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">

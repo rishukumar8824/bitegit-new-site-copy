@@ -265,3 +265,7 @@ html[data-theme=dark] .bnav img{filter:brightness(0) invert(1)}
 [data-page=p2p] .wrap,[data-page=block] .wrap{padding-bottom:calc(56px + env(safe-area-inset-bottom))}
 [data-page=p2p] .fab,[data-page=block] .fab{bottom:76px}
 @media (min-width:900px){.bnav{display:none}[data-page=p2p] .wrap,[data-page=block] .wrap{padding-bottom:0}[data-page=p2p] .fab,[data-page=block] .fab{bottom:28px}}
+
+/* ad lists: the header scrolls away and only the One-Click / P2P / Block row stays */
+[data-page=p2p] .hd,[data-page=block] .hd{position:relative}
+[data-page=p2p] .tabs,[data-page=block] .tabs{position:sticky;top:0;z-index:20;flex:none;padding-top:env(safe-area-inset-top)}

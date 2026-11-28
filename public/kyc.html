@@ -72,12 +72,12 @@ h1{margin:6px 0 0;text-align:center;font-size:22px;line-height:1.25;font-weight:
   <div class="card" id="card">
     <!-- HUB -->
     <section class="card-body" id="s-hub">
-      <h1>Verify to Unlock Access</h1>
-      <p class="sub">Complete each verification to unlock all features such as P2P trading and payment methods.</p>
-      <div id="loginBanner" class="banner hidden">Please <a href="/auth?next=/kyc">log in</a> to verify your identity.</div>
-      <div class="hubrow" id="rowId"><div class="tt"><b>Identity</b><span>Personal details and ID document</span></div><span class="st" id="stId">Not Verified</span></div>
+      <h1 id="hubTitle">Verify to Unlock Access</h1>
+      <p class="sub" id="hubSub">Complete each verification to unlock all features such as P2P trading and payment methods.</p>
+      <div id="loginBanner" class="banner hidden">Please <a href="/login?redirect=/kyc">log in</a> to verify your identity.</div>
+      <div class="hubrow off" id="rowId"><div class="tt"><b>Identity</b><span>Personal details and ID document</span></div><span class="st" id="stId">Checking…</span></div>
       <div class="why hidden" id="whyId"></div>
-      <div class="hubrow" id="rowAd"><div class="tt"><b>Residency Address</b><span>Proof of address</span></div><span class="st" id="stAd">Not Verified</span></div>
+      <div class="hubrow off hidden" id="rowAd"><div class="tt"><b>Residency Address</b><span>Proof of address</span></div><span class="st" id="stAd">Checking…</span></div>
       <div class="why hidden" id="whyAd"></div>
     </section>
 
@@ -196,18 +196,30 @@ h1{margin:6px 0 0;text-align:center;font-size:22px;line-height:1.25;font-weight:
     $('whyAd').classList.toggle('hidden',!(S.ad==='rejected'&&S.adWhy)); $('whyAd').textContent='Reason: '+S.adWhy;
     $('loginBanner').classList.toggle('hidden',S.loggedIn);
     S._idOpen=idOpen; S._adOpen=adOpen;
+    var verified=S.loggedIn&&S.id==='VERIFIED';
+    $('rowId').classList.toggle('hidden',!S.loggedIn);
+    $('rowAd').classList.toggle('hidden',!S.loggedIn||(verified&&(S.ad==='none'||!S.ad)));
+    $('hubTitle').textContent=verified?'Identity Verified':'Verify to Unlock Access';
+    $('hubSub').textContent=verified?'Your account is verified. P2P trading and payment methods are unlocked.'
+      :'Complete each verification to unlock all features such as P2P trading and payment methods.';
+  }
+  function statusFailed(){
+    $('stId').textContent='Could not load'; $('stId').className='st bad';
+    $('hubSub').textContent='We could not check your verification status. Reload the page to try again.';
+    S._idOpen=false; S._adOpen=false;
   }
   function refresh(){
     return api('/api/p2p/kyc/status').then(function(r){
       if(r.status===401){ S.loggedIn=false; paintHub(); return; }
       S.loggedIn=true;
+      if(!r.ok){ statusFailed(); return; }
       if(r.ok){
         var k=r.d.kyc||{}; S.id=String(k.status||'NOT_SUBMITTED').toUpperCase()||'NOT_SUBMITTED'; S.idWhy=k.rejectionReason||'';
         var a=r.d.address||{}; S.ad=a.status||'none'; S.adWhy=a.reason||'';
       }
       paintHub();
       if(S.id==='PENDING_REVIEW'||S.ad==='pending') setTimeout(function(){ if(page==='hub') refresh(); },15000);
-    }).catch(function(){ paintHub(); });
+    }).catch(function(){ statusFailed(); });
   }
 
   /* docs list */

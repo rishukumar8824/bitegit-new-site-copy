@@ -7167,6 +7167,13 @@ function closeP2PScreen(id) {
   // only remove mob-screen-open if no other screen is open
   var any = document.querySelector('.mob-screen[style*="flex"]');
   if (!any) document.body.classList.remove('mob-screen-open');
+  var stillOpen = Array.prototype.some.call(document.querySelectorAll('.mob-screen'), function(screen) {
+    return screen.offsetHeight > 0 && getComputedStyle(screen).display !== 'none';
+  });
+  if (!stillOpen && window.location.pathname === '/p2p-classic' && isMobileViewport()) {
+    if (window.__p2pReveal) document.body.classList.remove('app-ready');
+    window.location.href = '/p2p';
+  }
 }
 // ── Merchant perks table ──
 (function buildPerksTable() {
@@ -8258,17 +8265,19 @@ window.deleteMobAd = async function(offerId) {
     else if (hash === 'withdraw') { setTimeout(function(){ if(typeof openWithdrawModal==='function') openWithdrawModal(); }, 400); }
     else if (hash === 'support') { setTimeout(function(){ showMobScreen('mobSupportScreen'); }, 200); }
     else if (hash === 'transfer') { setTimeout(function(){ var t = document.querySelector('.gt-side-tab[data-side="buy"],.side-tab[data-side="buy"]'); if(t) t.click(); }, 200); }
+    // orders and profile slide in; show the page once they cover it
+    if (hash === 'orders' || hash === 'profile') setTimeout(revealPage, 400);
   })();
 
   // /p2p-classic#post and #ads: go straight to the Post Ad screen (or log in first),
   // keeping the ad list underneath out of sight while the account is checked.
   async function openAdsFromLink(hash, cameFromDeepLink) {
     if (!isMobileViewport()) {
+      revealPage();
       var section = document.getElementById('ads');
       if (section) setTimeout(function() { section.scrollIntoView(); }, 400);
       return;
     }
-    document.body.style.visibility = 'hidden';
     try {
       var res = await fetch('/api/p2p/me', { credentials: 'include', cache: 'no-store' });
       var data = await res.json();
@@ -8284,7 +8293,11 @@ window.deleteMobAd = async function(offerId) {
     } catch (_) {
       showMobScreen('mobPostAdScreen');
     }
-    document.body.style.visibility = '';
+    setTimeout(revealPage, 400);
+  }
+
+  function revealPage() {
+    if (window.__p2pReveal) window.__p2pReveal();
   }
 
   // Unified click handler — nav tabs + back + KYC actions

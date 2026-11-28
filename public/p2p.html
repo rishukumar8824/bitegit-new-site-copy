@@ -18,10 +18,21 @@
     <script>
       // Show body immediately to avoid blank screen during CSS parse
       (function() {
-        document.addEventListener('DOMContentLoaded', function() {
+        // On phones /p2p-classic only opens a screen (Post Ad, Orders, Profile) or forwards
+        // to /p2p, so the ad list behind it must never be seen: wait for p2p.js to say ready.
+        var hold = location.pathname === '/p2p-classic' && !location.search &&
+          /^(#(p2p|post|ads|orders|profile))?$/.test(location.hash) && window.matchMedia('(max-width: 768px)').matches;
+        var shown = false;
+        window.__p2pReveal = function() {
+          if (shown || !document.body) return;
+          shown = true;
           document.body.classList.add('app-ready');
           var l = document.getElementById('appInitLoader');
           if (l) { l.style.transition = 'opacity 0.15s'; l.style.opacity = '0'; setTimeout(function() { if (l.parentNode) l.parentNode.removeChild(l); }, 160); }
+        };
+        if (hold) setTimeout(window.__p2pReveal, 8000);
+        document.addEventListener('DOMContentLoaded', function() {
+          if (!hold) window.__p2pReveal();
         });
       })();
     </script>
@@ -1561,7 +1572,7 @@
       <button class="asset-chip active" data-asset="USDT" type="button">USDT</button>
     </div>
 
-    <script src="/p2p.js?v=20261128c"></script>
+    <script src="/p2p.js?v=20261128d"></script>
     <script>
     // Mobile tab switching
     (function() {
@@ -2976,7 +2987,7 @@ function closeMerchantBadgeSheet() {
   document.body.style.overflow = '';
 }
 </script>
-<script src="js/app.js?v=20260820a" defer></script>
+<script src="js/app.js?v=20261128d" defer></script>
 <script>
 (function(){
   // Payment filter dropdown
