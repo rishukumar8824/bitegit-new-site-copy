@@ -7381,7 +7381,7 @@ app.get('/p2p-chat', (req, res) => {
 });
 app.get('/p2p-order-history', (req, res) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-  res.sendFile(path.join(__dirname, 'public', 'p2p-order-history.html'));
+  res.sendFile(path.join(__dirname, 'public', 'bx', 'orders.html'));
 });
 app.get('/p2p-sell-flow', (req, res) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');

@@ -220,7 +220,7 @@
     });
     me().then(function (user) {
       el.querySelector('#hdAccount').innerHTML = user
-        ? '<a class="icon-btn" href="/wallet" aria-label="Assets">' + ICONS.user + '</a>'
+        ? '<a class="hd-deposit" href="/wallet?page=deposit" data-deposit>Deposit</a><a class="icon-btn" href="/wallet" aria-label="Assets">' + ICONS.user + '</a>'
         : '<a class="hd-login" href="' + esc(loginUrl()) + '">Log In</a><a class="pill-cta" href="/bx/signup.html">Sign Up</a>';
     });
   }
@@ -257,6 +257,11 @@
     el.innerHTML = '© ' + new Date().getFullYear() + ' Bitcovex<br><a href="/terms">Terms of Service</a>|<a href="/privacy">Privacy Policy</a>' +
       '<a class="fab" href="/support-center/" aria-label="Support">' + ICONS.help + '</a>';
   }
+
+  // every page with this shell can open the deposit panel
+  var deposit = document.createElement('script');
+  deposit.src = '/bx/deposit-sheet.js?v=20261128e';
+  document.head.appendChild(deposit);
 
   window.BX = { esc: esc, num: num, api: api, me: me, offers: offers, lastOffers: lastOffers,safeRedirect: safeRedirect, loginUrl: loginUrl,
     sheet: openSheet, pick: pick, header: header, tabs: tabs, footer: footer, badges: badges, icons: ICONS };

@@ -244,7 +244,7 @@
 
   <!-- Action Buttons — changes per tab -->
   <div id="ovActionBtns" style="display:flex;gap:.6rem;padding:.9rem 1rem 1rem;background:#000">
-    <button onclick="showScreen('screenDeposit')" style="flex:1;padding:.7rem .5rem;background:#F0A429;border:none;border-radius:50px;font-size:.88rem;font-weight:700;color:#000;cursor:pointer;font-family:inherit">Deposit</button>
+    <button onclick="openDeposit()" style="flex:1;padding:.7rem .5rem;background:#F0A429;border:none;border-radius:50px;font-size:.88rem;font-weight:700;color:#000;cursor:pointer;font-family:inherit">Deposit</button>
     <button onclick="showScreen('screenWithdraw')" style="flex:1;padding:.7rem .5rem;background:#1e2026;border:none;border-radius:50px;font-size:.88rem;font-weight:700;color:#fff;cursor:pointer;font-family:inherit">Withdraw</button>
     <button onclick="showScreen('screenTransfer')" style="flex:1;padding:.7rem .5rem;background:#1e2026;border:none;border-radius:50px;font-size:.88rem;font-weight:700;color:#fff;cursor:pointer;font-family:inherit">Transfer</button>
   </div>
@@ -1518,7 +1518,7 @@
     var btnWrap = document.getElementById('ovActionBtns');
     if(btnWrap) {
       if(tab === 'spot') {
-        btnWrap.innerHTML = '<button onclick="showScreen(\'screenDeposit\')" style="flex:1;padding:.7rem .4rem;background:#F0A429;border:none;border-radius:50px;font-size:.82rem;font-weight:700;color:#000;cursor:pointer;font-family:inherit">Deposit</button>'
+        btnWrap.innerHTML = '<button onclick="openDeposit()" style="flex:1;padding:.7rem .4rem;background:#F0A429;border:none;border-radius:50px;font-size:.82rem;font-weight:700;color:#000;cursor:pointer;font-family:inherit">Deposit</button>'
           +'<button style="flex:1;padding:.7rem .4rem;background:#1e2026;border:none;border-radius:50px;font-size:.82rem;font-weight:700;color:#fff;cursor:pointer;font-family:inherit">Buy</button>'
           +'<button onclick="showScreen(\'screenWithdraw\')" style="flex:1;padding:.7rem .4rem;background:#1e2026;border:none;border-radius:50px;font-size:.82rem;font-weight:700;color:#fff;cursor:pointer;font-family:inherit">Withdraw</button>'
           +'<button onclick="showScreen(\'screenTransfer\')" style="flex:1;padding:.7rem .4rem;background:#1e2026;border:none;border-radius:50px;font-size:.82rem;font-weight:700;color:#fff;cursor:pointer;font-family:inherit">Transfer</button>';
@@ -1526,7 +1526,7 @@
         btnWrap.innerHTML = '<button style="flex:1;padding:.7rem .5rem;background:#F0A429;border:none;border-radius:50px;font-size:.88rem;font-weight:700;color:#000;cursor:pointer;font-family:inherit">Earn</button>'
           +'<button style="flex:1;padding:.7rem .5rem;background:#1e2026;border:none;border-radius:50px;font-size:.88rem;font-weight:700;color:#fff;cursor:pointer;font-family:inherit">Earn Orders</button>';
       } else {
-        btnWrap.innerHTML = '<button onclick="showScreen(\'screenDeposit\')" style="flex:1;padding:.7rem .5rem;background:#F0A429;border:none;border-radius:50px;font-size:.88rem;font-weight:700;color:#000;cursor:pointer;font-family:inherit">Deposit</button>'
+        btnWrap.innerHTML = '<button onclick="openDeposit()" style="flex:1;padding:.7rem .5rem;background:#F0A429;border:none;border-radius:50px;font-size:.88rem;font-weight:700;color:#000;cursor:pointer;font-family:inherit">Deposit</button>'
           +'<button onclick="showScreen(\'screenWithdraw\')" style="flex:1;padding:.7rem .5rem;background:#1e2026;border:none;border-radius:50px;font-size:.88rem;font-weight:700;color:#fff;cursor:pointer;font-family:inherit">Withdraw</button>'
           +'<button onclick="showScreen(\'screenTransfer\')" style="flex:1;padding:.7rem .5rem;background:#1e2026;border:none;border-radius:50px;font-size:.88rem;font-weight:700;color:#fff;cursor:pointer;font-family:inherit">Transfer</button>';
       }
@@ -2503,7 +2503,12 @@
   else if(page === 'withdraw') showScreen('screenWithdraw');
   else if(page === 'wdhistory') showScreen('screenWithdrawHistory');
 </script>
-<script src="js/app.js?v=20261128d" defer></script>
+<script>
+  // Deposit buttons show the payment method panel; the coin list if it has not loaded.
+  function openDeposit(){ if(window.CVXDeposit) CVXDeposit.open(); else showScreen('screenDeposit'); }
+</script>
+<script src="/bx/deposit-sheet.js?v=20261128e" defer></script>
+<script src="js/app.js?v=20261128e" defer></script>
     <nav class="mobile-app-nav mobile-app-nav-5col" aria-label="App navigation">
       <a href="/" >
         <span class="nav-icon"><img src="/images/brand/nav-icons/home.png?v=20261128d" alt=""></span>

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Create Account | Bitcovex</title>
 <link rel="icon" href="/images/bitcovex-logo.png?v=20261128">
-<link rel="stylesheet" href="/bx/bx.css?v=20261128d">
-<script src="/bx/bx.js?v=20261128c"></script>
+<link rel="stylesheet" href="/bx/bx.css?v=20261128e">
+<script src="/bx/bx.js?v=20261128e"></script>
 </head>
 <body data-page="signup">
 <div class="wrap">
@@ -17,7 +17,7 @@
 <form id="signupForm" novalidate>
   <div id="step1">
     <label class="label" for="email" style="font-size:14px">Email</label>
-    <div class="input"><input id="email" type="email" autocomplete="email" placeholder="Email address"></div>
+    <div class="input"><input id="email" type="email" data-email-suggest autocomplete="email" placeholder="Email address"></div>
     <label class="terms"><input type="checkbox" id="agree"><span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></span></label>
   </div>
   <div id="step2" class="hidden">
@@ -33,6 +33,7 @@
 <div class="fill"></div>
 <footer id="foot" class="foot"></footer>
 </div>
+<script src="/bx/email-suggest.js?v=20261128e"></script>
 <script src="/bx/auth.js?v=20261128c"></script>
 </body>
 </html>

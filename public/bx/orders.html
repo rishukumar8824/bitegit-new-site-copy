@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>P2P Orders | Bitcovex</title>
+<link rel="icon" href="/images/bitcovex-logo.png?v=20261128">
+<link rel="stylesheet" href="/bx/bx.css?v=20261128e">
+<script src="/bx/bx.js?v=20261128e"></script>
+</head>
+<body data-page="orders">
+<div class="wrap">
+<header id="hd" class="hd"></header>
+<nav id="tabs" class="tabs"></nav>
+<main>
+<div class="o-head">
+  <h1>Orders</h1>
+  <div class="o-links"><a href="/p2p">Buy / Sell</a><a href="/p2p-classic#ads">My Ads</a><a href="/p2p-classic#profile">Profile</a></div>
+</div>
+<div class="o-tabs" role="tablist">
+  <button type="button" role="tab" data-tab="ongoing">Ongoing<i id="ongoingCount" class="hidden"></i></button>
+  <button type="button" role="tab" data-tab="closed">Closed</button>
+  <button type="button" role="tab" data-tab="appeal">In Appeal<i id="appealCount" class="hidden"></i></button>
+</div>
+<div id="filters" class="o-filters"></div>
+<div class="o-thead" aria-hidden="true"><span>Type/Date</span><span>Order No.</span><span>Price</span><span>Fiat / Crypto Amount</span><span>Counterparty</span><span>Status</span></div>
+<div id="list" aria-live="polite"></div>
+<div id="pager" class="pager"></div>
+</main>
+<div class="fill"></div>
+<nav class="bnav" aria-label="P2P"><a href="/p2p"><img src="/img/p2pnav/p2p.png" alt="">P2P</a><a href="/p2p-order-history" class="on" aria-current="page"><img src="/img/p2pnav/orders.png" alt="">Orders</a><a href="/p2p-classic#post"><img src="/img/p2pnav/ads.png" alt="">Ads</a><a href="/p2p-classic#profile"><img src="/img/p2pnav/profile.png" alt="">Profile</a></nav>
+<footer id="foot" class="foot"></footer>
+</div>
+<script src="/bx/orders.js?v=20261128e"></script>
+</body>
+</html>

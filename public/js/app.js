@@ -618,6 +618,10 @@
     const heroWrap = heroImg.closest('div.md\\:hidden') || heroLink.parentElement;
     if (!heroWrap || !heroLink) return;
 
+    const depositScript = document.createElement('script');
+    depositScript.src = '/bx/deposit-sheet.js?v=20261128e';
+    document.head.appendChild(depositScript);
+
     const marker = document.createElement('span');
     marker.id = 'cvx-loggedin-done';
     marker.style.display = 'none';
@@ -647,7 +651,8 @@
     if (authBtns) {
       authBtns.innerHTML = '';
       const depositBtn = document.createElement('a');
-      depositBtn.href = '/wallet';
+      depositBtn.href = '/wallet?page=deposit';
+      depositBtn.setAttribute('data-deposit', '');
       depositBtn.textContent = 'Deposit';
       depositBtn.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;height:27px;padding:0 14px;border-radius:14px;background:#F68F15;color:#000;font-weight:700;font-size:12.5px;text-decoration:none;white-space:nowrap;';
       authBtns.appendChild(depositBtn);
@@ -668,10 +673,10 @@
         <a href="/wallet" style="position:absolute;left:0;top:0;width:100%;height:68.7%;"></a>
         <div style="position:absolute;left:3%;top:33%;width:24%;height:19%;background:#000;"></div>
         <a href="/wallet" id="cvxHomeBalanceValue" style="position:absolute;left:4%;top:34.5%;display:flex;align-items:baseline;gap:6px;color:#fff;font-weight:700;font-size:min(7vw,32px);text-decoration:none;white-space:nowrap;line-height:1;">&nbsp;</a>
-        <a href="/wallet" style="position:absolute;right:4%;top:36.6%;transform:translateY(-50%);display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 18px;border-radius:17px;background:#F68F15;color:#000;font-weight:700;font-size:13px;text-decoration:none;white-space:nowrap;">Add Funds</a>
+        <a href="/wallet?page=deposit" data-deposit style="position:absolute;right:4%;top:36.6%;transform:translateY(-50%);display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 18px;border-radius:17px;background:#F68F15;color:#000;font-weight:700;font-size:13px;text-decoration:none;white-space:nowrap;">Add Funds</a>
         <a href="/p2p.html" style="position:absolute;left:0%;top:68.7%;width:21.8%;height:29.9%;"></a>
         <a href="/p2p.html" style="position:absolute;left:21.8%;top:68.7%;width:18.8%;height:29.9%;"></a>
-        <a href="/wallet?page=deposit" style="position:absolute;left:40.6%;top:68.7%;width:18.8%;height:29.9%;"></a>
+        <a href="/wallet?page=deposit" data-deposit style="position:absolute;left:40.6%;top:68.7%;width:18.8%;height:29.9%;"></a>
         <a href="/p2p.html?side=sell" style="position:absolute;left:59.4%;top:68.7%;width:18.8%;height:29.9%;"></a>
         <a href="/wallet?page=withdraw" style="position:absolute;left:78.2%;top:68.7%;width:21.8%;height:29.9%;"></a>
       </div>

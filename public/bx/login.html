@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Log In | Bitcovex</title>
 <link rel="icon" href="/images/bitcovex-logo.png?v=20261128">
-<link rel="stylesheet" href="/bx/bx.css?v=20261128d">
-<script src="/bx/bx.js?v=20261128c"></script>
+<link rel="stylesheet" href="/bx/bx.css?v=20261128e">
+<script src="/bx/bx.js?v=20261128e"></script>
 </head>
 <body data-page="login">
 <div class="wrap">
@@ -16,7 +16,7 @@
 <main class="auth">
 <span class="tab-one">Email</span>
 <form id="loginForm" novalidate>
-  <div class="input"><input id="email" type="email" autocomplete="username" placeholder="Email" aria-label="Email"></div>
+  <div class="input"><input id="email" type="email" data-email-suggest autocomplete="username" placeholder="Email" aria-label="Email"></div>
   <div class="input hidden" id="pwWrap"><input id="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password"><button type="button" data-show="password">Show</button></div>
   <div class="msg" id="msg" role="alert"></div>
   <button class="btn" id="goBtn">Next</button>
@@ -26,6 +26,7 @@
 <div class="fill"></div>
 <footer id="foot" class="foot"></footer>
 </div>
+<script src="/bx/email-suggest.js?v=20261128e"></script>
 <script src="/bx/auth.js?v=20261128c"></script>
 </body>
 </html>
