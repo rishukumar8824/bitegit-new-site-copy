@@ -8,7 +8,7 @@
   var DONE = ['RELEASED', 'COMPLETED'];
   var tab = new URLSearchParams(location.search).get('tab');
   if (['closed', 'appeal'].indexOf(tab) < 0) tab = 'ongoing';
-  var state = { tab: tab, result: 'all', side: 'all', appeal: 'ongoing', page: 1 };
+  var state = { tab: tab, result: 'all', side: 'all', coin: 'all', from: '', to: '', appeal: 'ongoing', page: 1 };
   var orders = null; // null until the first answer
   var complete = false, failed = '';
 
@@ -51,25 +51,45 @@
       if (group(o) !== state.tab) return false;
       if (state.tab !== 'closed') return true;
       if (state.result !== 'all' && (DONE.indexOf(status(o)) >= 0) !== (state.result === 'done')) return false;
+      if (state.coin !== 'all' && String(o.asset || 'USDT') !== state.coin) return false;
+      var day = when(o.createdAt).slice(0, 10);
+      if ((state.from && day < state.from) || (state.to && day > state.to)) return false;
       return state.side === 'all' || mySide(o) === state.side;
     });
   }
 
   function chips(key, options) {
     return '<div class="o-chips">' + options.map(function (o) {
-      return '<button type="button" data-filter="' + key + '" data-value="' + o[0] + '"' + (state[key] === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>';
+      return '<button type="button" data-filter="' + key + '" data-value="' + o[0] + '">' + o[1] + '</button>';
     }).join('') + '</div>';
   }
+  function select(key, label, options) {
+    return '<select data-select="' + key + '" aria-label="' + label + '">' + options.map(function (o) {
+      return '<option value="' + o[0] + '"' + (state[key] === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+    }).join('') + '</select>';
+  }
+  function date(key, label) {
+    return '<input type="date" data-select="' + key + '" aria-label="' + label + '" title="' + label + '" value="' + esc(state[key]) + '">';
+  }
+  var drawn = null; // the tab the filter row was built for
   function renderFilters() {
-    var html = '';
-    if (state.tab === 'closed') {
-      html = chips('result', [['all', 'All'], ['done', 'Completed'], ['canceled', 'Canceled']]) +
-        '<div class="o-side"><span class="o-group">Buy / Sell</span>' + chips('side', [['all', 'All'], ['buy', 'Buy'], ['sell', 'Sell']]) + '</div>' +
-        '<button type="button" class="o-export" id="exportBtn"' + (visible().length ? '' : ' disabled') + '>Export</button>';
-    } else if (state.tab === 'appeal') {
-      html = chips('appeal', [['ongoing', 'Ongoing Order Appeal'], ['closed', 'Closed Order Appeal']]);
+    // built once per tab, so a date being typed is never replaced under the cursor
+    if (drawn !== state.tab) {
+      drawn = state.tab;
+      var html = '';
+      if (state.tab === 'closed') {
+        html = chips('result', [['all', 'All'], ['done', 'Completed'], ['canceled', 'Canceled']]) +
+          '<div class="o-selects">' + select('coin', 'Coin', [['all', 'All Coins'], ['USDT', 'USDT']]) +
+          select('side', 'Buy or sell', [['all', 'Buy / Sell'], ['buy', 'Buy'], ['sell', 'Sell']]) +
+          '<span class="o-dates">' + date('from', 'Start date') + '<i>→</i>' + date('to', 'End date') + '</span></div>';
+      } else if (state.tab === 'appeal') {
+        html = chips('appeal', [['ongoing', 'Ongoing Order Appeal'], ['closed', 'Closed Order Appeal']]);
+      }
+      $('filters').innerHTML = html;
     }
-    $('filters').innerHTML = html;
+    document.querySelectorAll('[data-filter]').forEach(function (b) { b.classList.toggle('on', state[b.dataset.filter] === b.dataset.value); });
+    $('exportBtn').classList.toggle('hidden', state.tab !== 'closed');
+    $('exportBtn').disabled = !visible().length;
   }
 
   function row(o) {
@@ -120,6 +140,7 @@
 
   function signedOut() {
     $('filters').innerHTML = '';
+    $('exportBtn').classList.add('hidden');
     $('pager').innerHTML = '';
     $('list').innerHTML = '<div class="state">' + B.icons.empty + 'Log in to see your P2P orders.<br><a class="pill-cta o-login" href="' + esc(B.loginUrl()) + '">Log In</a></div>';
   }
@@ -220,7 +241,22 @@
     render();
   });
 
+  document.querySelector('main').addEventListener('change', function (e) {
+    var key = e.target.dataset && e.target.dataset.select;
+    if (!key || out) return;
+    state[key] = e.target.value;
+    state.page = 1;
+    render();
+  });
+
   B.header(); B.tabs('p2p'); B.footer();
+  // Orders and More sit at the end of the top row on desktop
+  $('tabs').insertAdjacentHTML('beforeend', '<span class="o-sub"><a href="/p2p-order-history" aria-current="page">' + B.icons.orders + 'Orders</a>' +
+    '<button type="button" id="moreBtn">More<span class="caret"></span></button></span>');
+  $('moreBtn').addEventListener('click', function () {
+    B.pick('More', [{ value: '/p2p-classic#post', label: 'Post Ad' }, { value: '/p2p-classic#ads', label: 'My Ads' },
+      { value: '/p2p-classic#profile', label: 'P2P Profile & Payment Methods' }], '', function (to) { location.href = to; });
+  });
   render();
   loadAll(0);
   setInterval(refresh, REFRESH_MS);

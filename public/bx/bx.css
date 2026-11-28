@@ -282,12 +282,21 @@ html[data-theme=dark] .bnav img{filter:brightness(0) invert(1)}
 .o-tabs i{font-style:normal;font-size:10px;min-width:16px;height:16px;border-radius:8px;padding:0 4px;background:var(--accent);color:#000;display:grid;place-items:center}
 .o-filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 16px 4px}
 .o-filters:empty{display:none}
-.o-chips{display:flex;flex-wrap:wrap;gap:8px}
-.o-chips button,.o-export{background:var(--soft);color:var(--muted);font-size:12px;font-weight:500;border-radius:4px;padding:5px 12px}
-.o-chips button.on{background:var(--accent-soft);color:var(--accent-text);font-weight:600}
-.o-side{display:flex;align-items:center;gap:10px}
-.o-group{font-size:12px;color:var(--faint)}
-.o-export{margin-left:auto;border:1px solid var(--border);background:none;color:var(--text)}
+.o-chips{display:flex;max-width:100%;overflow-x:auto;scrollbar-width:none;background:var(--soft2);border-radius:8px;padding:2px}
+.o-chips button{white-space:nowrap;color:var(--muted);font-size:13px;font-weight:600;border-radius:6px;padding:6px 14px}
+.o-chips button.on{background:var(--card);color:var(--text)}
+.o-selects{display:flex;flex-wrap:wrap;gap:10px;width:100%}
+.o-selects select,.o-dates{height:40px;background:var(--soft2);border:1px solid transparent;border-radius:6px;font-size:13px;font-weight:500}
+.o-selects select{padding:0 10px;min-width:120px;cursor:pointer}
+.o-selects select:focus-visible,.o-dates:focus-within{outline:0;border-color:var(--accent)}
+.o-dates{display:flex;align-items:center;gap:6px;padding:0 10px;max-width:100%}
+.o-dates input{min-width:0;width:130px;background:none;border:0;outline:0;font-size:13px}
+.o-dates i{font-style:normal;color:var(--faint)}
+.o-bar{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+.o-bar .o-tabs{flex:1;min-width:0;border:0}
+.o-export{flex:none;margin-right:16px;font-size:13px;font-weight:500;color:var(--muted)}
+.o-export:hover:enabled{color:var(--accent-text)}
+.o-sub{display:none}
 .o-thead{display:none}
 .o-row{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"type status" "amt amt" "price price" "no no" "who who";gap:6px 12px;padding:16px;border-bottom:1px solid var(--line);font-size:12px}
 .o-type{grid-area:type;font-size:14px;min-width:0}.o-type small{display:block;font-size:12px;color:var(--faint);margin-top:2px}
@@ -307,16 +316,31 @@ html[data-theme=dark] .bnav img{filter:brightness(0) invert(1)}
 .pager span{align-self:center;color:var(--muted);font-size:12px}
 [data-page=orders] .wrap{padding-bottom:calc(56px + env(safe-area-inset-bottom))}
 [data-page=orders] .fab{bottom:76px}
-[data-page=orders] .fill{background:var(--card)}
+[data-page=orders] .fill{background:var(--bg)}
+[data-page=orders] .wrap{background:var(--bg)}
+.o-box .state{padding:72px 24px}
 @media (min-width:900px){
   [data-page=orders] .wrap{padding-bottom:0}
   [data-page=orders] .fab{bottom:28px}
   [data-page=orders] main{max-width:1264px;margin:0 auto;padding:0 32px;min-height:420px}
   .o-head,.o-tabs,.o-filters{padding-left:0;padding-right:0}
   .o-head{padding-top:24px}
-  .o-links{gap:24px;font-size:14px}
+  .o-head h1{font-size:14px;font-weight:600}
+  .o-links{display:none}
+  .o-bar{margin-top:24px;border:0}
+  .o-tabs button{font-size:16px}
+  .o-export{margin-right:0;font-size:14px}
+  .o-selects{width:auto;flex-basis:100%}
+  .o-selects select{min-width:140px}
+  [data-page=orders] .tabs{background:var(--card);padding-right:max(32px,calc(50% - 600px))}
+  .o-sub{display:flex;align-items:stretch;gap:28px;margin-left:auto}
+  .o-sub a,.o-sub button{display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .tabs .o-sub a{color:var(--accent-text);font-weight:600;border-bottom-color:var(--accent)}
+  .o-sub button{color:var(--muted)}
+  .o-box{border:1px solid var(--line);border-radius:12px;margin-top:2px;min-height:300px}
+  .o-box .o-row:last-child{border-bottom:0}
   .o-thead,.o-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.5fr) minmax(0,1.2fr);grid-template-areas:"type no price amt who status";column-gap:16px}
-  .o-thead{color:var(--faint);font-size:12px;padding:16px 12px 10px;border-bottom:1px solid var(--line)}
+  .o-thead{color:var(--muted);font-size:12px;padding:16px 13px 10px}
   .o-thead span:last-child{text-align:right}
   .o-row{align-items:center;padding:16px 12px;font-size:13px}
   .o-status{align-self:center}
