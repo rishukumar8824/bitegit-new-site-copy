@@ -4,6 +4,14 @@
     <meta charset="UTF-8" /><script src="/theme-light.js?v=20261128g" data-cfasync="false"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#000000" />
+    <script>
+      // Orders have their own page. Old #orders links go there before anything is drawn.
+      (function () {
+        function toOrders() { if (location.hash === '#orders') location.replace('/p2p-order-history'); }
+        toOrders();
+        window.addEventListener('hashchange', toOrders);
+      })();
+    </script>
     <title>BITCOVEX P2P | Buy &amp; Sell Crypto</title>
     <link rel="stylesheet" href="/mobile-nav.css?v=20260702m" />
     <link rel="stylesheet" href="/p2p.css?v=20261128c" />
@@ -1572,7 +1580,7 @@
       <button class="asset-chip active" data-asset="USDT" type="button">USDT</button>
     </div>
 
-    <script src="/p2p.js?v=20261129c"></script>
+    <script src="/p2p.js?v=20261129d"></script>
     <script>
     // Mobile tab switching
     (function() {
@@ -1586,6 +1594,7 @@
       const mobileNav = document.querySelector('.p2p-mobile-bottom-nav');
 
       function showScreen(name) {
+        if (name === 'orders') { location.assign('/p2p-order-history'); return; }
         if (!mainWrap) return;
         mainWrap.style.display = name === 'p2p' ? '' : 'none';
         if (ordersScreen) ordersScreen.classList.toggle('hidden', name !== 'orders');

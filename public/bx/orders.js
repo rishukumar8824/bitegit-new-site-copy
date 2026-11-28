@@ -4,11 +4,13 @@
   var B = window.BX, esc = B.esc, num = B.num;
   var $ = function (id) { return document.getElementById(id); };
   var PER_PAGE = 10, FETCH = 50, MAX = 500, REFRESH_MS = 20000;
-  var OPEN = ['CREATED', 'PENDING', 'PAID', 'PAYMENT_SENT'];
+  var OPEN = ['OPEN', 'CREATED', 'PENDING', 'PAID', 'PAYMENT_SENT'];
   var DONE = ['RELEASED', 'COMPLETED'];
-  var tab = new URLSearchParams(location.search).get('tab');
+  var query = new URLSearchParams(location.search);
+  var tab = query.get('tab');
   if (['closed', 'appeal'].indexOf(tab) < 0) tab = 'ongoing';
-  var state = { tab: tab, result: 'all', side: 'all', coin: 'all', from: '', to: '', appeal: 'ongoing', page: 1 };
+  var result = ['done', 'canceled'].indexOf(query.get('result')) >= 0 ? query.get('result') : 'all';
+  var state = { tab: tab, result: result, side: 'all', coin: 'all', from: '', to: '', appeal: 'ongoing', page: 1 };
   var orders = null; // null until the first answer
   var complete = false, failed = '';
 
@@ -28,6 +30,7 @@
     if (s === 'DISPUTED') return 'In appeal';
     if (DONE.indexOf(s) >= 0) return 'Completed';
     if (s === 'EXPIRED') return 'Expired';
+    if (s === 'RESOLVED') return 'Closed after appeal';
     return s === 'CANCELLED' ? 'Canceled' : s;
   }
   function tone(o) {
@@ -138,7 +141,41 @@
     }
   }
 
+  /* ---------- the last list, kept per account so it can be shown at once ---------- */
+  var CACHE = 'bx_orders:', KEEP = 100;
+  // Only what a row shows is stored.
+  var FIELDS = ['id', 'reference', 'status', 'side', 'myRole', 'asset', 'price', 'amountInr', 'assetAmount', 'createdAt',
+    'sellerUsername', 'buyerUsername', 'advertiser', 'disputedAt', 'disputeStatus'];
+  var cacheKey = '';
+  function forgetSaved() {
+    try {
+      Object.keys(localStorage).forEach(function (k) { if (k.indexOf(CACHE) === 0) localStorage.removeItem(k); });
+    } catch (_) {}
+  }
+  function save() {
+    if (!cacheKey || !orders) return;
+    var rows = orders.slice(0, KEEP).map(function (o) {
+      var row = {};
+      FIELDS.forEach(function (f) { row[f] = o[f]; });
+      return row;
+    });
+    try { localStorage.setItem(cacheKey, JSON.stringify(rows)); } catch (_) {}
+  }
+  function showSaved() {
+    B.me().then(function (user) {
+      if (!user || !user.id) return;
+      cacheKey = CACHE + user.id;
+      if (orders) return save(); // the fresh list is already here
+      var rows;
+      try { rows = JSON.parse(localStorage.getItem(cacheKey)); } catch (_) {}
+      if (!Array.isArray(rows) || !rows.length || out) return;
+      orders = rows;
+      render();
+    });
+  }
+
   function signedOut() {
+    forgetSaved();
     $('filters').innerHTML = '';
     $('exportBtn').classList.add('hidden');
     $('pager').innerHTML = '';
@@ -169,6 +206,7 @@
       complete = !data.hasMore || next >= MAX;
       failed = '';
       render();
+      save();
       if (!complete) return loadAll(next);
       loading = false;
     }).catch(function (e) {
@@ -191,7 +229,7 @@
     Promise.all(requests).then(function (answers) {
       var before = JSON.stringify(orders.map(function (o) { return [o.id, o.status]; }));
       answers.forEach(function (d) { merge(d.orders); });
-      if (before !== JSON.stringify(orders.map(function (o) { return [o.id, o.status]; }))) render();
+      if (before !== JSON.stringify(orders.map(function (o) { return [o.id, o.status]; }))) { render(); save(); }
     }).catch(function () { /* the next round tries again */ }).then(function () { refreshing = false; });
   }
 
@@ -258,6 +296,7 @@
       { value: '/p2p-classic#profile', label: 'P2P Profile & Payment Methods' }], '', function (to) { location.href = to; });
   });
   render();
+  showSaved();
   loadAll(0);
   setInterval(refresh, REFRESH_MS);
   document.addEventListener('visibilitychange', refresh);

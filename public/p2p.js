@@ -3493,14 +3493,7 @@ function _redirectToDisputeOrders() {
   if (typeof closeOrderModal === 'function') {
     closeOrderModal();
   }
-  if (typeof showMobScreen === 'function') {
-    showMobScreen('mobOrdersScreen');
-  }
-  setTimeout(function() {
-    switchOrdMain('pending');
-    switchOrdSub('dispute');
-    fetchOrdersSafe();
-  }, 60);
+  window.location.assign('/p2p-order-history?tab=appeal');
 }
 
 function _buildOffersCacheKey(params) {
@@ -8180,6 +8173,12 @@ window.deleteMobAd = async function(offerId) {
   var _mobOpenedViaDeepLink = false;
 
   function showMobScreen(screenId) {
+    // Orders have their own page; the old orders screen inside this app is not shown.
+    if (screenId === 'mobOrdersScreen') {
+      if (window.location.hash === '#orders') window.location.replace('/p2p-order-history');
+      else window.location.assign('/p2p-order-history');
+      return;
+    }
     var all = document.querySelectorAll('.mob-screen');
     all.forEach(function(s){ s.style.display = 'none'; s.classList.remove('mob-screen-visible'); });
     var el = document.getElementById(screenId);

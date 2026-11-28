@@ -5,7 +5,8 @@
   // The server never sees the #part, so it is forwarded from here.
   function toFullApp() {
     if (location.pathname !== '/p2p' || location.hash.length < 2) return false;
-    location.replace('/p2p-classic' + location.search + location.hash);
+    // orders have their own page; the full app's old orders screen is not used
+    location.replace(location.hash === '#orders' ? '/p2p-order-history' : '/p2p-classic' + location.search + location.hash);
     return true;
   }
   if (toFullApp()) return;

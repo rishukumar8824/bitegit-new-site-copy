@@ -394,6 +394,8 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       adminWithdrawals.createIndex({ status: 1, createdAt: -1 }),
       adminDeposits.createIndex({ id: 1 }, { unique: true }),
       adminDeposits.createIndex({ createdAt: -1 }),
+      // speed only: a failure here must not stop the server from starting
+      adminDeposits.createIndex({ userId: 1, createdAt: -1 }).catch((error) => console.warn('[indexes] admin_deposits:', error.message)),
       adminSpotPairs.createIndex({ symbol: 1 }, { unique: true }),
       adminComplianceFlags.createIndex({ id: 1 }, { unique: true }),
       adminComplianceFlags.createIndex({ createdAt: -1 }),

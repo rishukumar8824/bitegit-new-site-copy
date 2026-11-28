@@ -791,7 +791,7 @@
         <rect x="20" y="25" width="30" height="5" rx="2" fill="#444"/>
         <rect x="20" y="35" width="22" height="5" rx="2" fill="#3a3a3a"/>
       </svg>
-      <div class="empty-txt">No deposit records</div>
+      <div class="empty-txt" data-empty="No deposit records">Loading…</div>
     </div>
   </div>
 </div>
@@ -818,7 +818,7 @@
     <div id="recDepList"></div>
     <div class="empty-state" id="recDepEmpty">
       <svg class="empty-icon" viewBox="0 0 80 80" fill="none"><rect x="10" y="5" width="50" height="60" rx="4" fill="#2a2a2a"/><rect x="20" y="25" width="30" height="5" rx="2" fill="#444"/><rect x="20" y="35" width="22" height="5" rx="2" fill="#3a3a3a"/></svg>
-      <div class="empty-txt">No Data yet</div>
+      <div class="empty-txt" data-empty="No Data yet">Loading…</div>
     </div>
   </div>
   <div id="recWdContent" class="hidden">
@@ -829,7 +829,7 @@
     <div id="recWdList"></div>
     <div class="empty-state" id="recWdEmpty">
       <svg class="empty-icon" viewBox="0 0 80 80" fill="none"><rect x="10" y="5" width="50" height="60" rx="4" fill="#2a2a2a"/><rect x="20" y="25" width="30" height="5" rx="2" fill="#444"/><rect x="20" y="35" width="22" height="5" rx="2" fill="#3a3a3a"/></svg>
-      <div class="empty-txt">No Data yet</div>
+      <div class="empty-txt" data-empty="No Data yet">Loading…</div>
     </div>
   </div>
 </div>
@@ -1118,7 +1118,7 @@
         <rect x="20" y="25" width="30" height="5" rx="2" fill="#444"/>
         <rect x="20" y="35" width="22" height="5" rx="2" fill="#3a3a3a"/>
       </svg>
-      <div class="empty-txt">No withdraw records</div>
+      <div class="empty-txt" data-empty="No withdraw records">Loading…</div>
     </div>
   </div>
 </div>
@@ -1340,6 +1340,28 @@
     return Promise.resolve(new Response(JSON.stringify(obj), { headers: { 'Content-Type': 'application/json' } }));
   }
   var _pendingWdPayload = null;
+  // Two lists ask for the same history at the same moment, so they share one request.
+  // A server error rejects, so a list already on screen is not replaced by "no records".
+  var _histPending = {};
+  function histJson(url) {
+    if (!_histPending[url]) {
+      var request = fetch(url, { credentials: 'include', cache: 'no-store' }).then(function(r) {
+        if (r.status === 401) return {};
+        if (!r.ok) throw new Error('history ' + r.status);
+        return r.json();
+      });
+      _histPending[url] = request;
+      var done = function() { delete _histPending[url]; };
+      request.then(done, done);
+    }
+    return _histPending[url];
+  }
+  // The empty box says "Loading" until the first answer arrives.
+  function histState(id, failed) {
+    var box = document.getElementById(id);
+    var text = box && box.querySelector('.empty-txt');
+    if (text) text.textContent = failed ? 'Could not load records. Please try again.' : text.getAttribute('data-empty');
+  }
   function bcvFetch(path, opts) {
     opts = opts || {};
     opts.credentials = 'include';
@@ -1364,21 +1386,19 @@
 
     // ── Deposit history ──
     if (path === '/deposit/history') {
-      return fetch('/api/deposits?limit=50', { credentials: 'include' })
-        .then(function(r) { return r.json(); })
+      return histJson('/api/deposits?limit=50')
         .then(function(d) {
           var deps = (d.deposits || []).map(function(dep) {
             return { amount: dep.amount || dep.usdtAmount || 0, created_at: dep.createdAt || dep.submittedAt || new Date().toISOString(), wallet: { currency: { symbol: dep.coin || 'USDT' } }, status: dep.status || 'PENDING' };
           });
           return _fakeRes({ status: 'success', data: { deposits: { data: deps } } });
         })
-        .catch(function() { return _fakeRes({ status: 'success', data: { deposits: { data: [] } } }); });
+        .catch(function() { return _fakeRes({ status: 'error' }); });
     }
 
     // ── Withdrawal history ──
     if (path === '/withdraw/history') {
-      return fetch('/api/withdrawals?limit=50', { credentials: 'include' })
-        .then(function(r) { return r.json(); })
+      return histJson('/api/withdrawals?limit=50')
         .then(function(d) {
           var wds = (d.withdrawals || []).map(function(wd) {
             var net = (wd.metadata && wd.metadata.network) || wd.network || 'TRC20';
@@ -1389,7 +1409,7 @@
           });
           return _fakeRes({ status: 'success', data: { withdrawals: { data: wds } } });
         })
-        .catch(function() { return _fakeRes({ status: 'success', data: { withdrawals: { data: [] } } }); });
+        .catch(function() { return _fakeRes({ status: 'error' }); });
     }
 
     // ── Withdraw methods (static) ──
@@ -1860,6 +1880,8 @@
     bcvFetch('/withdraw/history')
       .then(function(r){ return r.json(); })
       .then(function(data) {
+        if (data && data.status === 'error') return histState('recWdEmpty', true);
+        histState('recWdEmpty');
         var list = (data && data.data && data.data.withdrawals && data.data.withdrawals.data) ? data.data.withdrawals.data : [];
         var el = document.getElementById('recWdList');
         var empty = document.getElementById('recWdEmpty');
@@ -1880,6 +1902,8 @@
     bcvFetch('/deposit/history')
       .then(function(r){ return r.json(); })
       .then(function(data) {
+        if (data && data.status === 'error') return histState('recDepEmpty', true);
+        histState('recDepEmpty');
         var list = (data && data.data && data.data.deposits && data.data.deposits.data) ? data.data.deposits.data : [];
         var el = document.getElementById('recDepList');
         var empty = document.getElementById('recDepEmpty');
@@ -2149,6 +2173,8 @@
     bcvFetch('/deposit/history')
       .then(function(r){ return r.json(); })
       .then(function(data) {
+        if (data && data.status === 'error') return histState('depHistEmpty', true);
+        histState('depHistEmpty');
         var list = (data && data.data && data.data.deposits && data.data.deposits.data) ? data.data.deposits.data : [];
         var el = document.getElementById('depHistList');
         if(!list.length) return;
@@ -2176,6 +2202,8 @@
     bcvFetch('/withdraw/history')
       .then(function(r){ return r.json(); })
       .then(function(data) {
+        if (data && data.status === 'error') return histState('wdHistEmpty', true);
+        histState('wdHistEmpty');
         var list = (data && data.data && data.data.withdrawals && data.data.withdrawals.data) ? data.data.withdrawals.data : [];
         var el = document.getElementById('wdHistList');
         var empty = document.getElementById('wdHistEmpty');
@@ -2243,6 +2271,7 @@
       .catch(function(){});
   }
   loadWithdrawHistory();
+  loadRecordData(); // ready before the history screen is opened
 
   // Load wallet balances from P2P wallet API
   var balRetries = 0, balRetryTimer = null;

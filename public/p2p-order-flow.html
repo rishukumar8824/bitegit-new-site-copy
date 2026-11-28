@@ -1982,7 +1982,8 @@
     if (s === 'RELEASED' || s === 'COMPLETED') {
       return { main: 'ended', sub: 'completed' };
     }
-    if (s === 'CANCELLED' || s === 'EXPIRED') {
+    // RESOLVED is an appeal decided for the seller: the order ended without a release
+    if (s === 'CANCELLED' || s === 'EXPIRED' || s === 'RESOLVED') {
       return { main: 'ended', sub: 'canceled' };
     }
     return { main: 'pending', sub: 'inprogress' };
@@ -1990,7 +1991,10 @@
 
   function returnToOrdersScreen(mainTab, subTab) {
     rememberOrdersFocus(mainTab, subTab);
-    navTo('/p2p#orders');
+    var query = subTab === 'dispute' ? '?tab=appeal'
+      : mainTab === 'ended' ? '?tab=closed&result=' + (subTab === 'completed' ? 'done' : 'canceled')
+      : '';
+    navTo('/p2p-order-history' + query);
   }
 
   function returnToCurrentOrderBucket(status) {
