@@ -537,6 +537,7 @@
       .paid-sheet { max-width: 100%; }
     }
   </style>
+  <link rel="stylesheet" href="/bx/order-flow.css?v=20261129" />
 </head>
 <body>
 <div class="app">
@@ -617,6 +618,7 @@
       <h1>The order has been generated.<br>Proceed to payment.</h1>
       <div class="timer-row">Please pay within <span id="timer1">15:00</span> .</div>
     </div>
+    <div class="of-warn" id="ogWarn" hidden></div>
 
     <div class="seller-card">
       <div class="seller-top">
@@ -680,29 +682,30 @@
     <div class="bottom-fixed">
       <button class="btn-primary" id="ogNextBtn">Continue to Pay</button>
       <button class="btn-secondary" id="ogCancelBtn">Cancel</button>
+      <button class="btn-secondary" id="ogDisputeBtn" type="button" hidden>Order Dispute?</button>
     </div>
   </div>
 
   <!-- ============================================================ -->
-  <!-- SCREEN 3: Transfer Funds                                      -->
+  <!-- SCREEN 3: Pending payment                                     -->
   <!-- ============================================================ -->
   <div class="screen" id="screen-transfer">
-    <div style="overflow-y:auto;flex:1;padding-bottom:120px;">
+    <div class="of-scroll">
       <div class="topbar">
         <div class="back-btn" id="tfBackBtn">←</div>
       </div>
       <div class="page-heading">
-        <h1 id="tf-heading">Please use Digital eRupee to transfer funds</h1>
-        <div class="timer-row">Please pay within <span id="timer2">15:00</span>.</div>
+        <h1>Pending for Payment</h1>
+        <div class="timer-row">Note: The order will be automatically canceled if the button is not clicked by the deadline. <span id="timer2">15:00</span></div>
       </div>
+      <div class="of-warn">Make the payment exactly as shown in the order details. The order is canceled when the countdown ends.</div>
 
       <div class="seller-card">
         <div class="seller-top">
           <div class="seller-info">
             <div class="seller-avatar" id="tfSellerAvatar">E<div class="dot"></div></div>
             <div>
-              <span class="seller-name" id="tfSellerName">ER.LAOR</span>
-              <span class="star-icon">✦</span>
+              <span class="seller-name" id="tfSellerName">—</span>
             </div>
           </div>
           <div class="chat-btn" id="tfChatBtn">
@@ -714,52 +717,72 @@
         </div>
       </div>
 
+      <div class="of-side"><b>Buy</b> USDT</div>
+
       <div class="steps-container">
         <div class="step-item">
           <div class="step-num">1</div>
           <div class="step-content">
-            <h3>Exit the App and transfer funds to the following recipient's account.</h3>
-            <p>During the transfer, please avoid using terms like BTC, USDT, Bitget, or similar, in the remarks, to prevent issues like the payment being intercepted or the account being frozen.</p>
-
+            <div class="of-step-head">
+              <h3 id="tf-heading">Transfer to the seller</h3>
+              <button type="button" class="of-help" id="tfHelpBtn">Have issues in trading?</button>
+            </div>
             <div class="transfer-details">
               <div class="trow">
-                <span class="tlabel">Trading amount</span>
-                <span class="tval big"><span id="tf-trading-amount">₹ 1,000</span> <span class="copy-icon" data-copy="tf-trading-amount"></span></span>
+                <span class="tlabel">Fiat Amount</span>
+                <span class="tval big of-green"><span id="tf-trading-amount">—</span> <span class="copy-icon" data-copy="tf-trading-amount"></span></span>
               </div>
               <div class="trow">
-                <span class="tlabel">Recipient name</span>
+                <span class="tlabel">Name</span>
                 <span class="tval"><span id="tf-recipient-name">—</span> <span class="copy-icon" data-copy="tf-recipient-name"></span></span>
-              </div>
-              <div class="trow">
-                <span class="tlabel">Payment method</span>
-                <span class="tval"><span class="payment-dot"></span> <span id="tf-payment-method">Digital eRupee</span> <span class="copy-icon" data-copy="tf-payment-method"></span></span>
               </div>
               <div class="trow">
                 <span class="tlabel" id="tf-vpa-label">VPA / Account</span>
                 <span class="tval"><span id="tf-vpa">ask in chat</span> <span class="copy-icon" data-copy="tf-vpa"></span></span>
               </div>
+              <div class="trow">
+                <span class="tlabel">Payment method</span>
+                <span class="tval"><span class="payment-dot"></span> <span id="tf-payment-method">—</span> <span class="copy-icon" data-copy="tf-payment-method"></span></span>
+              </div>
+              <div class="trow">
+                <span class="tlabel">Order No.</span>
+                <span class="tval"><span id="tf-order-no">—</span> <span class="copy-icon" data-copy="tf-order-no"></span></span>
+              </div>
+              <details class="of-more">
+                <summary>Order Details</summary>
+                <div class="trow"><span class="tlabel">Price</span><span class="tval"><span id="tf-price">—</span></span></div>
+                <div class="trow"><span class="tlabel">Receive quantity</span><span class="tval"><span id="tf-quantity">—</span></span></div>
+                <div class="trow"><span class="tlabel">Order Time</span><span class="tval"><span id="tf-order-time">—</span></span></div>
+              </details>
             </div>
           </div>
         </div>
 
-        <div class="account-note" id="tf-account-note">
-          Please use an account under your name to make the transfer.
-        </div>
-
-        <div style="height:16px;"></div>
-
         <div class="step-item">
           <div class="step-num">2</div>
           <div class="step-content">
-            <h3>After completing the transfer, tap the Paid button.</h3>
+            <h3>After payment, tap the button below so the seller can release the crypto.</h3>
+            <p>Use only the payment details shown on this order. If anything is unclear, do not pay: ask in chat or cancel the order.</p>
+            <div class="account-note" id="tf-account-note">
+              Please use an account under your name to make the transfer.
+            </div>
           </div>
         </div>
       </div>
-    </div>
 
-    <div class="bottom-fixed">
-      <button class="btn-primary" id="tfPaidBtn">Paid</button>
-      <button class="btn-secondary" id="tfCancelBtn">Cancel</button>
+      <div class="bottom-fixed of-actions">
+        <button class="btn-primary" id="tfPaidBtn">Payment Completed</button>
+        <button class="btn-secondary" id="tfCancelBtn">Cancel Order</button>
+      </div>
+
+      <div class="of-faq">
+        <h2>FAQ</h2>
+        <details><summary>What should I do at this step?</summary><p>Send the exact amount from an account in your own name to the payment details shown above, then tap Payment Completed.</p></details>
+        <details><summary>The payment details are unclear or the payment fails. What now?</summary><p>Do not pay. Ask the seller in the order chat, or cancel the order if it cannot be resolved.</p></details>
+        <details><summary>The seller asks for extra fees or more information.</summary><p>Do not pay anything beyond the order amount. Keep all messages in the order chat and raise an appeal if needed.</p></details>
+        <details><summary>The seller asks me to pay a different person.</summary><p>Do not pay a third party. Cancel the order.</p></details>
+        <details><summary>What if I tap Payment Completed without paying?</summary><p>The seller will not receive money and will not release the crypto. Only tap it after you have really paid.</p></details>
+      </div>
     </div>
   </div>
 
@@ -945,6 +968,7 @@
       <h1>Canceled</h1>
       <div style="font-size:14px;color:#888;margin-top:6px;">Order is canceled. Do not initiate another payment.</div>
     </div>
+    <div class="of-warn" id="cnWarn" hidden></div>
 
     <div class="seller-card">
       <div class="seller-top">
@@ -996,10 +1020,17 @@
       <span class="label">Order time</span>
       <span class="value" style="font-size:13px;" id="cn-order-time">—</span>
     </div>
+    <div class="detail-row">
+      <span class="label">Payment method</span>
+      <span class="value"><span class="payment-dot"></span> <span id="cn-payment-method">—</span></span>
+    </div>
 
-    <div class="bottom-fixed">
-      <button class="btn-primary" id="placeNewOrderBtn">Place a new order</button>
+    <div class="bottom-fixed of-ended">
       <button class="btn-secondary" id="orderInquiryBtn" type="button">Order inquiry</button>
+      <div class="of-again">
+        <div class="of-again-copy" id="cnAgainCopy" hidden><strong>Still want to trade?</strong><span>Pick another merchant from the P2P list.</span></div>
+        <button class="btn-primary" id="placeNewOrderBtn">Place a new order</button>
+      </div>
     </div>
   </div>
 
@@ -2052,10 +2083,10 @@
   function resetTransferScreenPaidState() {
     var tfBtn = document.getElementById('tfPaidBtn');
     var tfCancelBtn = document.getElementById('tfCancelBtn');
-    _resetPaidLockButton(tfBtn, 'Paid');
+    _resetPaidLockButton(tfBtn, 'Payment Completed');
     if (tfCancelBtn) {
       tfCancelBtn.style.display = '';
-      _resetPaidLockButton(tfCancelBtn, 'Cancel');
+      _resetPaidLockButton(tfCancelBtn, 'Cancel Order');
     }
   }
 
@@ -3205,7 +3236,12 @@
     setText('ogTradeSideLabel', tradeLabel);
 
     // Screen 3
-    setText('tf-heading', 'Please use ' + payment + ' to transfer funds');
+    setText('tf-heading', 'Transfer via ' + payment);
+    setText('tf-order-no', orderNo);
+    setText('tf-price', price);
+    setText('tf-quantity', qty);
+    setText('tf-order-time', orderTime);
+    setText('cn-payment-method', payment);
     setText('tf-trading-amount', fiat);
     setText('tf-payment-method', payment);
     setText('tf-recipient-name', (o.sellerPaymentDetails && o.sellerPaymentDetails.accountName) || sellerName);
@@ -4706,5 +4742,6 @@
     return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 </script>
+<script src="/bx/order-flow.js?v=20261129"></script>
 <script src="js/app.js?v=20261128g" defer></script></body>
 </html>
