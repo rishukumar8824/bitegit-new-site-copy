@@ -72,6 +72,7 @@
 
   function load() {
     var side = state.side;
+    if (!cache[side] && B.lastOffers(side)) { cache[side] = B.lastOffers(side); render(); }
     B.offers(side).then(function (list) { cache[side] = list; if (side === state.side) render(); })
       .catch(function (e) {
         if (side !== state.side || cache[side]) return;

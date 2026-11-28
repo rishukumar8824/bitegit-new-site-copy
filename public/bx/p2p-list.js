@@ -1,6 +1,15 @@
 /* P2P and Block ad lists. <body data-page="p2p|block"> picks the mode. */
 (function () {
   'use strict';
+  // Links such as /p2p#orders or /p2p#profile open a tab of the full P2P app.
+  // The server never sees the #part, so it is forwarded from here.
+  function toFullApp() {
+    if (location.pathname !== '/p2p' || location.hash.length < 2) return false;
+    location.replace('/p2p-classic' + location.search + location.hash);
+    return true;
+  }
+  if (toFullApp()) return;
+  window.addEventListener('hashchange', toFullApp);
   var B = window.BX, esc = B.esc, num = B.num;
   var isBlock = document.body.dataset.page === 'block';
   var BLOCK_MIN_INR = 50000; // an ad counts as a block ad when its minimum order is at least this
@@ -87,6 +96,7 @@
 
   function load(silent) {
     var side = state.side, seq = ++loadSeq;
+    if (!cache[side] && B.lastOffers(side)) { cache[side] = B.lastOffers(side); render(); }
     if (!silent && !cache[side]) { $('list').innerHTML = '<div class="state"><div class="spin"></div></div>'; $('pager').innerHTML = ''; }
     B.offers(side).then(function (list) {
       cache[side] = list;

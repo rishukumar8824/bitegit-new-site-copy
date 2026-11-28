@@ -7332,13 +7332,21 @@ app.get('/auth', (req, res) => {
 });
 app.get('/login', (req, res) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-  res.sendFile(path.join(__dirname, 'public', 'login.html'));
+  res.sendFile(path.join(__dirname, 'public', 'bx', 'login.html'));
 });
 app.get('/signup', (req, res) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.sendFile(path.join(__dirname, 'public', 'signup.html'));
 });
+// /p2p is the ad list. Posting ads, My Ads, payment methods and the profile still
+// live in the full P2P app, which is served for /p2p-classic and for old deep links
+// that carry anything besides ?side= (e.g. ?ad=, ?redirect=).
 app.get('/p2p', (req, res) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  const needsFullApp = Object.keys(req.query).some((key) => !['side', 'v'].includes(key) && !/^utm_/.test(key));
+  res.sendFile(path.join(__dirname, 'public', ...(needsFullApp ? ['p2p.html'] : ['bx', 'p2p.html'])));
+});
+app.get('/p2p-classic', (req, res) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.sendFile(path.join(__dirname, 'public', 'p2p.html'));
 });

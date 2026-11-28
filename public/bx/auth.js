@@ -4,7 +4,8 @@
   var B = window.BX;
   var $ = function (id) { return document.getElementById(id); };
   var page = document.body.dataset.page;
-  var redirect = B.safeRedirect(new URLSearchParams(location.search).get('redirect'));
+  // signing in from /login lands on the home page, as it always has
+  var redirect = B.safeRedirect(new URLSearchParams(location.search).get('redirect'), location.pathname === '/login' ? '/' : '/p2p');
   var step = 1, busy = false;
   var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -29,6 +30,14 @@
     });
   }
   function email() { return $('email').value.trim().toLowerCase(); }
+  // other pages on the site read these after a sign-in
+  function remember(data) {
+    try {
+      if (data.accessToken) localStorage.setItem('bitcovex_token', data.accessToken);
+      if (data.refreshToken) localStorage.setItem('bitcovex_refresh_token', data.refreshToken);
+      if (data.user) localStorage.setItem('cvx_user', JSON.stringify(data.user));
+    } catch (_) {}
+  }
 
   if (page === 'login') {
     $('email').addEventListener('input', function () {
@@ -46,7 +55,7 @@
       }
       if ($('password').value.trim().length < 6) return say('Password must be at least 6 characters.');
       send('/api/p2p/login', { email: email(), password: $('password').value }, 'Log In').then(function (r) {
-        if (r.ok) location.replace(redirect);
+        if (r.ok) { remember(r.data); location.replace(redirect); }
       });
     });
     return;
@@ -81,7 +90,7 @@
     if (!/^\d{6}$/.test(code)) return say('Enter the 6-digit verification code.');
     if (password.length < 8) return say('Password must be at least 8 characters.');
     send('/api/p2p/register', { email: sentTo, password: password, otpCode: code }, 'Verify and Sign Up').then(function (r) {
-      if (r.ok) location.replace(redirect);
+      if (r.ok) { remember(r.data); location.replace(redirect); }
     });
   });
 })();

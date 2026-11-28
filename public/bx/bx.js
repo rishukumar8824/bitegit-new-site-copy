@@ -52,25 +52,44 @@
   }
 
   // Every live ad for a side (the API pages at 50).
+  var warm = {}; // first page already on its way, keyed by side
+  var KEEP_MS = 10 * 60 * 1000;
+  function offersUrl(side, offset) { return '/api/p2p/offers?side=' + side + '&asset=USDT&limit=50&offset=' + offset; }
   function offers(side) {
     var all = [];
     function page(offset) {
-      return api('/api/p2p/offers?side=' + side + '&asset=USDT&limit=50&offset=' + offset).then(function (r) {
+      var request = !offset && warm[side] ? warm[side] : api(offersUrl(side, offset));
+      if (!offset) delete warm[side];
+      return request.then(function (r) {
         if (!r.ok || !Array.isArray(r.data.offers)) throw new Error(r.data.message || 'Could not load ads.');
         all = all.concat(r.data.offers);
-        return r.data.hasMore && offset < 450 ? page(offset + 50) : all;
+        if (r.data.hasMore && offset < 450) return page(offset + 50);
+        try { localStorage.setItem('bx_ads_' + side, JSON.stringify({ at: Date.now(), ads: all })); } catch (_) {}
+        return all;
       });
     }
     return page(0);
+  }
+  // The ads seen last time, to show at once while fresh ones load. Null when too old.
+  function lastOffers(side) {
+    try {
+      var saved = JSON.parse(localStorage.getItem('bx_ads_' + side));
+      return saved && Date.now() - saved.at < KEEP_MS && Array.isArray(saved.ads) ? saved.ads : null;
+    } catch (_) { return null; }
+  }
+  // This script runs in <head>: ask for the ads now instead of after the page is built.
+  if (/(\/p2p|\/p2p\.html|\/block\.html|\/buy\.html)$/.test(location.pathname)) {
+    var firstSide = new URLSearchParams(location.search).get('side') === 'sell' ? 'sell' : 'buy';
+    warm[firstSide] = api(offersUrl(firstSide, 0));
   }
 
   // Only same-site paths are allowed as a post-login destination.
   function safeRedirect(raw, fallback) {
     var v = String(raw || '');
-    return /^\/(?![\/\\])[^\\\s]*$/.test(v) ? v : (fallback || '/bx/p2p.html');
+    return /^\/(?![\/\\])[^\\\s]*$/.test(v) ? v : (fallback || '/p2p');
   }
   function loginUrl(next) {
-    return '/bx/login.html?redirect=' + encodeURIComponent(next || (location.pathname + location.search));
+    return '/login?redirect=' + encodeURIComponent(next || (location.pathname + location.search));
   }
 
   var ICONS = {
@@ -113,7 +132,8 @@
   /* ---------- slide-in menu ---------- */
   // Only destinations that exist on Bitcovex are listed.
   var MENU = [
-    ['Buy Crypto', [['P2P Trading', '/bx/p2p.html'], ['One-Click Buy', '/bx/buy.html'], ['Block Trade', '/bx/block.html'], ['Crypto Deposit', '/wallet?page=deposit']]],
+    ['Buy Crypto', [['P2P Trading', '/p2p'], ['One-Click Buy', '/bx/buy.html'], ['Block Trade', '/bx/block.html'], ['Crypto Deposit', '/wallet?page=deposit']]],
+    ['P2P Center', [['Post Ad', '/p2p-classic#post'], ['My Ads', '/p2p-classic#ads'], ['P2P Profile & Payment Methods', '/p2p-classic#profile']]],
     ['Markets', '/markets'],
     ['Trade', [['Spot', '/trade/spot/BTCUSDT']]],
     ['Finance', [['Earn', '/finance'], ['Card', '/credit-card']]],
@@ -186,14 +206,14 @@
     var el = document.getElementById('hd');
     if (!el) return;
     el.className = 'hd';
-    var links = [['/bx/p2p.html', 'Buy Crypto'], ['/markets', 'Markets'], ['/trade/spot/BTCUSDT', 'Trade'], ['/finance', 'Earn'], ['/wallet', 'Assets']];
+    var links = [['/p2p', 'Buy Crypto'], ['/markets', 'Markets'], ['/trade/spot/BTCUSDT', 'Trade'], ['/finance', 'Earn'], ['/wallet', 'Assets']];
     el.innerHTML = '<a class="logo" href="/"><img src="/bx/logo.png" alt="Bitcovex"></a>' +
       '<nav class="hd-nav">' + links.map(function (l) { return '<a href="' + l[0] + '">' + l[1] + '</a>'; }).join('') + '</nav>' +
       '<a class="icon-btn" href="/markets" aria-label="Search markets">' + ICONS.search + '</a>' +
       '<span id="hdAccount" class="hd-account"></span>' +
       '<button class="icon-btn" id="menuBtn" aria-label="Menu">' + ICONS.menu + '</button>';
     var icon = document.querySelector('link[rel=icon]');
-    if (icon) icon.href = '/bx/logo-icon.png';
+    if (icon) icon.href = '/images/bitcovex-logo.png?v=20261128';
     el.querySelector('#menuBtn').addEventListener('click', function () {
       if (drawer) return closeDrawer();
       me().then(openDrawer);
@@ -226,7 +246,7 @@
     if (!el) return;
     el.className = 'tabs';
     el.innerHTML = [['buy', 'One-Click Buy'], ['p2p', 'P2P'], ['block', 'Block'], ['deposit', 'Fiat Deposit']].map(function (t) {
-      return '<a href="/bx/' + t[0] + '.html"' + (t[0] === active ? ' class="on" aria-current="page"' : '') + '>' + t[1] + '</a>';
+      return '<a href="' + (t[0] === 'p2p' ? '/p2p' : '/bx/' + t[0] + '.html') + '"' + (t[0] === active ? ' class="on" aria-current="page"' : '') + '>' + t[1] + '</a>';
     }).join('');
   }
 
@@ -238,6 +258,6 @@
       '<a class="fab" href="/support-center/" aria-label="Support">' + ICONS.help + '</a>';
   }
 
-  window.BX = { esc: esc, num: num, api: api, me: me, offers: offers, safeRedirect: safeRedirect, loginUrl: loginUrl,
+  window.BX = { esc: esc, num: num, api: api, me: me, offers: offers, lastOffers: lastOffers,safeRedirect: safeRedirect, loginUrl: loginUrl,
     sheet: openSheet, pick: pick, header: header, tabs: tabs, footer: footer, badges: badges, icons: ICONS };
 })();
