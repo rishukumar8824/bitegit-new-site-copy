@@ -229,13 +229,13 @@
       </button>
     </div>
     <div class="ov-bal-row">
-      <span class="ov-bal-amount" id="balVal">0.00</span>
+      <span class="ov-bal-amount" id="balVal">--</span>
       <span class="ov-bal-unit" id="balUnit" onclick="ovOpenPicker()">
         USDT
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
       </span>
     </div>
-    <div class="ov-bal-btc" id="balSub">≈$0.00</div>
+    <div class="ov-bal-btc" id="balSub">Loading balance…</div>
     <div class="ov-pnl-row">
       Today's P&L <span class="pnl-val" style="color:#fff">+$0.00(+0.00%)</span>
       <span class="ov-pnl-arrow">›</span>
@@ -1061,7 +1061,7 @@
         <span class="wd-amt-coin" id="wdAmtCoin">USDT</span>
         <button class="wd-amt-all" onclick="setWdAll()">All</button>
       </div>
-      <div class="wd-amt-bal">Available: <span id="wdAvailBal">0.00</span> USDT</div>
+      <div class="wd-amt-bal">Available: <span id="wdAvailBal">--</span> USDT</div>
     </div>
   </div>
 
@@ -1347,15 +1347,19 @@
 
     // ── Dashboard / balance ──
     if (path === '/dashboard' || path === '/p2p/balance') {
-      return fetch('/api/wallet/summary', { credentials: 'include' })
-        .then(function(r) { return r.json(); })
-        .then(function(d) {
-          var avail   = d.summary ? Number(d.summary.available_balance || 0) : 0;
-          var locked  = d.summary ? Number(d.summary.locked_balance    || 0) : 0;
-          var total   = d.summary ? Number(d.summary.total_balance      || avail) : avail;
-          return _fakeRes({ status: 'success', data: { estimated_balance: avail, total_balance: total, funding_balance: locked } });
+      return fetch('/api/wallet/summary', { credentials: 'include', cache: 'no-store' })
+        .then(function(r) {
+          if (r.status === 401) return _fakeRes({ status: 'login' });
+          if (!r.ok) return _fakeRes({ status: 'error' });
+          return r.json().then(function(d) {
+            if (!d || !d.summary) return _fakeRes({ status: 'error' });
+            var avail   = Number(d.summary.available_balance || 0);
+            var locked  = Number(d.summary.locked_balance    || 0);
+            var total   = Number(d.summary.total_balance     || avail);
+            return _fakeRes({ status: 'success', data: { estimated_balance: avail, total_balance: total, funding_balance: locked } });
+          });
         })
-        .catch(function() { return _fakeRes({ status: 'success', data: { estimated_balance: 0, total_balance: 0, funding_balance: 0 } }); });
+        .catch(function() { return _fakeRes({ status: 'error' }); });
     }
 
     // ── Deposit history ──
@@ -1470,7 +1474,9 @@
   var balVisible = true;
   function toggleBalVis() {
     balVisible = !balVisible;
-    document.getElementById('balVal').textContent = balVisible ? '0.00' : '****';
+    var coin = ovCurrentCoin || 'USDT';
+    var shown = balLoaded ? (ovTotalUsdt * (OV_RATES[coin] || 1)).toFixed(OV_DECIMALS[coin] || 2) : '--';
+    document.getElementById('balVal').textContent = balVisible ? shown : '****';
     var eyeBtn = document.getElementById('eyeBtn');
     eyeBtn.innerHTML = balVisible
       ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>'
@@ -1480,6 +1486,7 @@
   var fundingBalance = 0;  // locked balance (security deposit, locked orders)
   var spotBalance    = 0;  // available balance
   var totalBalance   = 0;  // total = spot + funding
+  var balLoaded      = false; // true once the server has answered with a real balance
 
   function loadFundingBalance() {
     // no-op — balances are loaded together in loadWalletBalances
@@ -1503,8 +1510,10 @@
     var bal = (tab === 'earn') ? 0 : spotBalance;
     var balValEl = document.getElementById('balVal');
     var balSubEl = document.getElementById('balSub');
-    if (balValEl && balVisible) balValEl.textContent = bal.toFixed(2);
-    if (balSubEl) balSubEl.textContent = '≈$' + bal.toFixed(2);
+    if (balLoaded) {
+      if (balValEl && balVisible) balValEl.textContent = bal.toFixed(2);
+      if (balSubEl) balSubEl.textContent = '≈$' + bal.toFixed(2);
+    }
     // Update action buttons per tab
     var btnWrap = document.getElementById('ovActionBtns');
     if(btnWrap) {
@@ -2005,8 +2014,8 @@
     bcvFetch('/dashboard')
       .then(function(r){ return r.json(); })
       .then(function(d){
-        var bal = (d && d.status === 'success') ? Number(d.data.estimated_balance || 0) : 0;
-        document.getElementById('wdAvailBal').textContent = bal.toFixed(2);
+        var ok = d && d.status === 'success';
+        document.getElementById('wdAvailBal').textContent = ok ? Number(d.data.estimated_balance || 0).toFixed(2) : '--';
       })
       .catch(function(){});
   }
@@ -2236,11 +2245,40 @@
   loadWithdrawHistory();
 
   // Load wallet balances from P2P wallet API
+  var balRetries = 0, balRetryTimer = null;
+  function showBalanceProblem(status) {
+    var valEl = document.getElementById('balVal');
+    var subEl = document.getElementById('balSub');
+    if (status === 'login') {
+      balLoaded = false;
+      if (valEl) valEl.textContent = '--';
+      if (subEl) subEl.innerHTML = '<a href="/login" style="color:#F0A429;font-weight:700">Log in to view your balance</a>';
+      var acct = document.getElementById('acctSpotBal');
+      if (acct) acct.textContent = '-- USDT';
+      return;
+    }
+    // Temporary failure (server restarting, network drop): keep any value already
+    // on screen, and retry a few times before asking the user to.
+    if (!balLoaded) {
+      if (valEl) valEl.textContent = '--';
+      if (subEl) subEl.innerHTML = balRetries < 3
+        ? 'Loading balance…'
+        : '<a href="#" onclick="balRetries=0;loadWalletBalances();return false" style="color:#F0A429;font-weight:700">Could not load balance. Tap to retry</a>';
+    }
+    if (balRetries < 3) {
+      balRetries++;
+      clearTimeout(balRetryTimer);
+      balRetryTimer = setTimeout(loadWalletBalances, balRetries * 2000);
+    }
+  }
   function loadWalletBalances() {
     bcvFetch('/dashboard')
       .then(function(r) { return r.ok ? r.json() : null; })
       .then(function(data) {
-        if (!data || data.status !== 'success') return;
+        if (!data || data.status !== 'success') { showBalanceProblem(data && data.status); return; }
+        balLoaded = true;
+        balRetries = 0;
+        clearTimeout(balRetryTimer);
         spotBalance    = Number(data.data.estimated_balance || 0);   // available
         fundingBalance = Number(data.data.funding_balance   || 0);   // locked (pending withdrawals, P2P security deposit, etc.)
         totalBalance   = Number(data.data.total_balance     || spotBalance + fundingBalance);
