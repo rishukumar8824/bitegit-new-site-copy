@@ -1149,8 +1149,8 @@ async function loadSpot() {
 function buildDisputeMsgBubble(msg, buyerLabel, sellerLabel) {
   const rawSender = String(msg.senderRole || msg.role || msg.sender || '').toLowerCase();
   const text = escapeHtml(msg.text || msg.message || '');
-  const isImage = msg.messageType === 'image' || (!msg.text && msg.imageUrl);
-  const imageUrl = msg.imageUrl || '';
+  const isImage = msg.messageType === 'image' || Boolean(msg.imageBase64) || (!msg.text && msg.imageUrl);
+  const imageUrl = msg.imageUrl || msg.imageBase64 || '';
   const ts = msg.createdAt
     ? new Date(Number.isFinite(msg.createdAt) ? Number(msg.createdAt) : msg.createdAt)
         .toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' })

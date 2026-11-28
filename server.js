@@ -1346,6 +1346,23 @@ function sanitizeStoredImageUrl(rawUrl) {
   return '';
 }
 
+// A payment screenshot sent with "mark as paid": an inline image only (no outside
+// links), small enough to sit inside the order document. Returns '' otherwise.
+const MAX_PAYMENT_PROOF_CHARS = 3 * 1024 * 1024;
+function readPaymentProof(body) {
+  const source = String(body?.proofBase64 || '').trim();
+  return source.length <= MAX_PAYMENT_PROOF_CHARS && SAFE_DATA_IMAGE_RE.test(source) ? source : '';
+}
+
+function readCancelReason(body) {
+  return String(body?.reason || '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').trim().slice(0, 200);
+}
+
+function getPaymentProof(order) {
+  const message = (order?.messages || []).find((item) => item.isPaymentProof && item.imageBase64);
+  return message ? message.imageBase64 : null;
+}
+
 function getRequestIp(req) {
   const forwardedRaw = String(req.headers['x-forwarded-for'] || '').trim();
   const firstForwarded = forwardedRaw.split(',')[0].trim();
@@ -1826,6 +1843,8 @@ function normalizeOrderState(order) {
     amountInr: order.amountInr,
     assetAmount: order.assetAmount,
     paymentMethod: order.paymentMethod || 'UPI',
+    cancelReason: order.cancelReason || null,
+    cancelledByRole: order.cancelledByRole || null,
     participants: order.participants,
     participantsLabel: getParticipantsText(order),
     sellerUserId: order.sellerUserId,
@@ -1931,6 +1950,7 @@ function toClientMessages(messages) {
       createdAt: new Date(msg.createdAt).toISOString()
     };
     if (msg.imageBase64) m.imageBase64 = msg.imageBase64;
+    if (msg.isPaymentProof) m.isPaymentProof = true;
     if (msg.role) m.role = msg.role; // 'buyer' | 'seller' | undefined=all
     if (msg.senderRole) m.senderRole = msg.senderRole;
     if (msg.messageType) m.messageType = msg.messageType;
@@ -4377,8 +4397,12 @@ app.get('/api/p2p/ads/:adId/reputation', async (req, res) => {
 // Convenience: mark order paid
 app.post('/api/p2p/orders/:orderId/mark-paid', requiresP2PUser, async (req, res) => {
   try {
-    const updatedOrder = await walletService.markOrderPaid(req.params.orderId, req.p2pUser);
+    const updatedOrder = await walletService.markOrderPaid(req.params.orderId, req.p2pUser, {
+      proofImage: readPaymentProof(req.body)
+    });
     const normalizedOrder = normalizeOrderState(updatedOrder);
+    // sent back to the buyer only; live updates stay light and carry it in the chat
+    const paymentProof = getPaymentProof(updatedOrder);
     const normalizedMessages = toClientMessages(updatedOrder.messages || []);
     const participantPayload = {
       order: normalizedOrder,
@@ -4412,7 +4436,12 @@ app.post('/api/p2p/orders/:orderId/mark-paid', requiresP2PUser, async (req, res)
         p2pEmailService.sendOrderUpdate(sellerParticipant.email, emailOrder, 'payment_sent_seller').catch(() => {});
       }
     }
-    return res.json({ success: true, order: { ...normalizedOrder, messages: normalizedMessages }, messages: normalizedMessages });
+    return res.json({
+      success: true,
+      proofSaved: Boolean(paymentProof),
+      order: { ...normalizedOrder, paymentProof, messages: normalizedMessages },
+      messages: normalizedMessages
+    });
   } catch (error) {
     return res.status(500).json({ message: error.message || 'Server error.' });
   }
@@ -4449,7 +4478,9 @@ app.post('/api/p2p/orders/:orderId/release', requiresP2PUser, async (req, res) =
 
 app.post('/api/p2p/orders/:orderId/cancel', requiresP2PUser, async (req, res) => {
   try {
-    const updatedOrder = await walletService.cancelOrder(req.params.orderId, req.p2pUser, 'CANCELLED');
+    const updatedOrder = await walletService.cancelOrder(req.params.orderId, req.p2pUser, 'CANCELLED', {
+      reason: readCancelReason(req.body)
+    });
     const normalizedOrder = normalizeOrderState(updatedOrder);
     const normalizedMessages = toClientMessages(updatedOrder.messages || []);
     const participantPayload = {
@@ -5667,6 +5698,7 @@ app.get('/api/p2p/orders/:orderId', requiresP2PUser, async (req, res) => {
     return res.json({
       order: {
         ...normalizeOrderState(order),
+        paymentProof: getPaymentProof(order),
         myRole,
         messages: toClientMessages(order.messages || [])
       }
@@ -5889,9 +5921,13 @@ app.post('/api/p2p/orders/:orderId/status', requiresP2PUser, async (req, res) =>
 
     let updatedOrder = null;
     if (action === 'cancel') {
-      updatedOrder = await walletService.cancelOrder(req.params.orderId, req.p2pUser, 'CANCELLED');
+      updatedOrder = await walletService.cancelOrder(req.params.orderId, req.p2pUser, 'CANCELLED', {
+        reason: readCancelReason(req.body)
+      });
     } else if (action === 'mark_paid') {
-      updatedOrder = await walletService.markOrderPaid(req.params.orderId, req.p2pUser);
+      updatedOrder = await walletService.markOrderPaid(req.params.orderId, req.p2pUser, {
+        proofImage: readPaymentProof(req.body)
+      });
     } else if (action === 'release') {
       updatedOrder = await walletService.releaseOrder(req.params.orderId, req.p2pUser);
     } else if (action === 'dispute') {
