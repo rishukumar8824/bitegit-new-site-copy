@@ -15,6 +15,7 @@
   var theme = 'light';
   try { if (localStorage.getItem(KEY) === 'dark') theme = 'dark'; } catch (_) {}
   root.setAttribute('data-theme', theme);
+  root.setAttribute('data-cvx-page', location.pathname.replace(/\/+$/, '').split('/').pop().replace(/\.html$/, ''));
 
   window.CVXTheme = {
     get: function () { return theme; },
@@ -64,9 +65,11 @@
   }
   // Parts that are already light are left alone. "pair" marks a light button with
   // dark lettering, which has to be flipped together or it disappears into the page.
-  function flip(c, role, pair) {
+  function flip(c, role, pair, fixed) {
     var l = lightness(c), alpha = c[3];
     if (typeof alpha === 'number' && alpha === 0) return null;
+    // see-through black in a page with its own light colours was already meant for a bright page
+    if (fixed && l < 0.5 && typeof alpha === 'number' && alpha < 0.9) return null;
     // see-through white becomes see-through black; dimming layers stay as they are
     if (typeof alpha === 'number' && alpha < 0.9) {
       if (l > 0.75) return [0, 0, 0].concat(alpha);
@@ -94,13 +97,13 @@
     if (/^background(-color|-image)?$/.test(prop)) return 'bg';
     return null;
   }
-  function convert(value, role, pair) {
+  function convert(value, role, pair, fixed) {
     return value.replace(/url\((?:"[^"]*"|'[^']*'|[^)]*)\)|[\s\S]+?(?=url\(|$)/gi, function (part) {
       if (/^url\(/i.test(part)) return part;
       return part.replace(COLOR, function (token) {
         var c = parse(token);
         if (!c || !neutral(c)) return token;
-        var next = flip(c, role, pair);
+        var next = flip(c, role, pair, fixed);
         return next ? write(next) : token;
       });
     });
@@ -132,7 +135,7 @@
   }
 
   // Rewrites one block of declarations. Returns null when nothing changes.
-  function recolor(text) {
+  function recolor(text, fixed) {
     var list = declarations(text), changed = false;
     // white text on a coloured button must stay white
     var onBrand = list.some(function (d) {
@@ -148,35 +151,72 @@
       var role = roleOf(d[0]);
       if (!role || (onBrand && role === 'text')) return;
       var triplet = d[0].indexOf('--') === 0 ? convertTriplet(d[1], role, pair) : null;
-      var next = triplet !== null ? triplet : convert(d[1], role, pair);
+      var next = triplet !== null ? triplet : convert(d[1], role, pair, fixed);
       if (next !== d[1]) { d[1] = next; changed = true; }
     });
     return changed ? list.map(function (d) { return d[0] + ': ' + d[1]; }).join('; ') : null;
   }
 
+  /* ---------- artwork that has its own bright version ---------- */
+  // made by tools/make-light-art.py; keys are the end of the dark picture's address
+  var LIGHT_ART = {
+    'affiliate/banner.webp': 'affiliate-banner',
+    'affiliate/H5-3x.webp': 'affiliate-banner-m',
+    'affiliate/BG.png': 'affiliate-bg',
+    'affiliate/BG-h5.png': 'affiliate-bg-m',
+    'affiliate/light.png': 'affiliate-card',
+    'affiliate/light-h5.png': 'affiliate-card-m',
+    'referral/referral-home.webp': 'referral-home',
+    'app/app_bg.png': 'download-bg',
+    'app/app_mobile_v2.png': 'download-phone-m',
+    'home/app_bg_v2.webp': 'home-app-bg',
+    'home/shield_mobile.jpg': 'home-shield',
+    'brand/hero-banner-desktop.webp': 'home-hero',
+    'home/app_bg_mobile_v3.webp': 'home-app-m',
+    'how-to-buy/banner.webp': 'how-to-buy',
+    'about-us/banner-pc.png': 'about-banner',
+    'about-us/floor-pc.png': 'about-floor',
+    'about-us/secure-bc-new.png': 'about-secure-bg',
+    'about-us/special-bc-new.png': 'about-special-bg',
+    'app/20be654c75644e5aa6101a0bfa338111.jpg': 'promo-20be654c',
+    'app/2781183716154a3692654d33696d9b83.jpg': 'promo-27811837',
+    'app/6bc870c149d54f1d93e043669f9523a9.jpg': 'promo-6bc870c1',
+    'app/cf3616c3be9c4f16a9b7d13410a883d3.jpg': 'promo-cf3616c3',
+    'app/f93036ad0f7b4b54a0062a7dade174cd.jpg': 'promo-f93036ad'
+  };
+  function picture(img) {
+    var src = img.getAttribute('src');
+    if (!src || !/\/cdn\/|\/images\/brand\//.test(src)) return;
+    var parts = src.split('?')[0].split('/');
+    var name = LIGHT_ART[parts.slice(-2).join('/')];
+    if (name) img.setAttribute('src', '/images/light/' + name + '.webp');
+  }
+
   /* ---------- stylesheets ---------- */
   var done = new WeakSet();
-  function rules(list) {
+  // colours typed straight into a class name never follow the page's light palette
+  var FIXED = /\\\[\\?(#|rgba|linear-gradient|radial-gradient)|\.(?:[\w\\:-]*(?:text|bg|from|via|to|border)-(?:white|black))(?![\w-])/;
+  function rules(list, fixedOnly) {
     for (var i = 0; i < list.length; i++) {
       var rule = list[i];
       if (done.has(rule)) continue;
       done.add(rule);
       if (rule.selectorText && /data-theme|#heroTickerGrid|#cvx-loggedin-dash/.test(rule.selectorText)) continue;
-      if (rule.style && rule.style.cssText) {
-        var next = recolor(rule.style.cssText);
+      if (rule.style && rule.style.cssText && !(fixedOnly && !FIXED.test(rule.selectorText || ''))) {
+        var next = recolor(rule.style.cssText, fixedOnly);
         if (next !== null) rule.style.cssText = next;
       }
-      if (rule.cssRules) rules(rule.cssRules);
+      if (rule.cssRules) rules(rule.cssRules, fixedOnly);
       if (rule.styleSheet) sheet(rule.styleSheet);
     }
   }
   function sheet(s) {
     var node = s.ownerNode;
     if (node && node.hasAttribute && node.hasAttribute('data-theme-aware')) return;
-    if (s.href && s.href.indexOf('/cdn/assets/') >= 0) return; // carries its own light colours
     var list;
     try { list = s.cssRules; } catch (_) { return; } // another site's file (fonts)
-    if (list) rules(list);
+    // these carry their own light colours, apart from the ones typed into class names
+    if (list) rules(list, !!(s.href && s.href.indexOf('/cdn/assets/') >= 0));
   }
   function sheets() { Array.prototype.forEach.call(document.styleSheets, sheet); }
 
@@ -185,6 +225,7 @@
   function element(el) {
     if (!el.getAttribute) return;
     if (el.getAttribute('theme') === 'dark') el.setAttribute('theme', 'light');
+    if (el.nodeName === 'IMG') picture(el);
     if (el.closest(SKIP)) return;
     var style = el.getAttribute('style');
     if (style && written.get(el) !== style) {
@@ -218,7 +259,7 @@
   function tree(node) {
     if (node.nodeType !== 1) return;
     element(node);
-    Array.prototype.forEach.call(node.querySelectorAll('[theme="dark"],[style],svg,svg *'), element);
+    Array.prototype.forEach.call(node.querySelectorAll('[theme="dark"],[style],img,svg,svg *'), element);
   }
 
   /* ---------- artwork drawn for a black page ---------- */
@@ -229,10 +270,35 @@
     'html.cvx-lt-wait body{visibility:hidden!important}' +
     '.mobile-app-nav img,img[src*="/header-icons/"],' + PICTURES + '{filter:invert(1) hue-rotate(180deg)}' +
     // large artwork with orange in it needs brightening after the flip
-    'img[src*="hero-mockup"],img[src*="/tradfi/header-"],[class~="bg-[#070708]"]{filter:invert(1) hue-rotate(180deg) brightness(1.4)}' +
+    // (the Earn banner's colours are converted by rules(); only its pictures are flipped)
+    'img[src*="hero-mockup"],img[src*="/tradfi/header-"],[class~="bg-[#070708]"] img{filter:invert(1) hue-rotate(180deg) brightness(1.4)}' +
     // banners hard-coded black on pages whose lettering already follows the light palette
     'body .w-full.bg-black{background-color:#fff!important}' +
     '[class*="circle_at_center,#1b2430"]{background-image:none!important}' +
+    // glass cards on the home page
+    '[class*="bg-[#13151680]"]{background-color:rgba(244,245,247,.92)!important}' +
+    '[class*="backdrop-blur"][class*="bg-black/50"]{background-color:rgba(244,245,247,.92)!important;border-color:rgba(0,0,0,.08)!important}' +
+    '[class*="bg-[rgba(15,17,"]{background-color:#f4f5f7!important}' +
+    // white lettering written for the black pages
+    'html[data-cvx-page="about"] .text-always_white,[class*="bg-[#000000]"] .text-always_white,' +
+    'html[data-cvx-page="affiliate"] h3.text-white,[class*="bg-[#1f2023]"][class*="text-white"]{color:#111214!important}' +
+    // the phone picture and ticker must not cover the desktop picture
+    '@media (min-width:768px){#heroBannerMobileLink,#heroTickerGrid{visibility:hidden}}' +
+    // a dark frame drawn over the promo cards
+    'img[src*="card_shadow"]{display:none}' +
+    'img[src$="percentage.svg"],img[src$="Referral-v2.svg"],img[src$="earnings.svg"],' +
+    // dark films and white icons
+    'video[src*="earth_video"],img[src*="app_download_icon"],img[src*="/ssr-web-index/app/icon_"]{filter:invert(1) hue-rotate(180deg)}' +
+    // the black fade under the partner banner on phones, and its white share icon
+    '[class*="rgba(0,0,0,0.4)_40.072%"]{background-image:linear-gradient(180deg,rgba(255,255,255,0),#fff)!important}' +
+    'img[src$="/affiliate/Share.svg"],' +
+    // Google Play marks that would vanish: white on the home buttons, black on the download page's
+    'button[class*="md:w-[190px]"] img[src^="data:"],img[src$="/app/google-play1.svg"],' +
+    // the trading screen shown on the TradFi page
+    'img[src*="/tradfi/head-video-border"],img[src*="/tradfi/tradfi-poster"]{filter:invert(1) hue-rotate(180deg)}' +
+    'span:has(>img[src*="/tradfi/tradfi-poster"])~video{filter:invert(1) hue-rotate(180deg)}' +
+    // lettering on an orange button stays white
+    '[class*="bg-[#f68f15]"][class*="text-white"]{color:#fff!important}' +
     // the coloured button inside a flipped block is flipped back
     '#cvx-loggedin-dash [data-deposit]{filter:invert(1) hue-rotate(180deg)}';
   (document.head || root).appendChild(extra);
@@ -256,7 +322,7 @@
         tree(n);
       });
     });
-  }).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'fill', 'stroke', 'theme'] });
+  }).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'fill', 'stroke', 'theme', 'src'] });
   document.addEventListener('load', function (e) { if (e.target.nodeName === 'LINK') sheets(); }, true);
   document.addEventListener('DOMContentLoaded', show);
   window.addEventListener('load', function () { show(); sheets(); });
