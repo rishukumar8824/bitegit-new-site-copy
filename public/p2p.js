@@ -1332,6 +1332,13 @@ function setAdCreateMeta(text, type = '') {
   }
 }
 
+// A sell ad leaves the buyers' list while the wallet cannot cover its minimum order.
+function myAdHiddenNote(offer) {
+  if (!offer.hiddenFromBuyers) return '';
+  return '<div class="my-ad-hidden" style="margin:8px 0;color:#ef454a;font-size:12px;font-weight:600;">Not shown to buyers: add at least ' +
+    Number(offer.usdtNeeded || 0) + ' USDT to your wallet.</div>';
+}
+
 function renderMyAds(offers = []) {
   if (!myAdsList) return;
   if (!offers.length) {
@@ -1358,6 +1365,7 @@ function renderMyAds(offers = []) {
         <div class="my-ad-row"><span>Available</span><span>${formatNumber(offer.available || offer.availableAmount || 0)} ${escapeHtml(offer.asset || 'USDT')}</span></div>
         <div class="my-ad-row"><span>Limits</span><span>₹${formatNumber(offer.minLimit || 0)} ~ ₹${formatNumber(offer.maxLimit || 0)}</span></div>
         <div class="my-ad-row"><span>Payment</span><span>${escapeHtml(payments)}</span></div>
+        ${myAdHiddenNote(offer)}
         <div class="my-ad-actions">
           <button class="my-ad-btn my-ad-edit" onclick="openEditAdModal('${offer.id}')">Edit</button>
           <button class="my-ad-btn my-ad-pause" onclick="togglePauseAd('${offer.id}','${isPaused ? 'ACTIVE' : 'PAUSED'}')">${isPaused ? 'Resume' : 'Pause'}</button>
@@ -8035,6 +8043,7 @@ function initMobPostAdScreen() {
           '<div class="mob-myad-price">₹' + (o.price || 0) + ' / USDT</div>' +
           '<div class="mob-myad-meta">Available: ' + (o.available || 0) + ' USDT &nbsp;|&nbsp; ' + (o.minLimit || 0) + '–' + (o.maxLimit || 0) + ' INR</div>' +
           (pmList ? '<div class="mob-myad-meta" style="color:rgba(255,255,255,0.45);font-size:11px;">💳 ' + pmList + '</div>' : '') +
+          myAdHiddenNote(o) +
           '<div class="mob-myad-actions">' +
             '<button class="mob-myad-btn edit" onclick="openMobEditAd(\'' + o.id + '\')">Edit</button>' +
             '<button class="mob-myad-btn" onclick="toggleMobAd(\'' + o.id + '\',\'' + (isActive ? 'PAUSED' : 'ACTIVE') + '\')">' + (isActive ? 'Pause' : 'Activate') + '</button>' +

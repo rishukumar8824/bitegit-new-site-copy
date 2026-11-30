@@ -4152,6 +4152,22 @@ app.get('/api/p2p/public', async (req, res) => {
   }
 });
 
+// A sell ad as buyers may see it: cut down to what its owner can deliver now, or null when
+// that does not cover the ad's own minimum order. Other ads are returned unchanged.
+function fitAdToCapacity(offer, capacity) {
+  if (!capacity.has(offer.id)) return offer;
+  const most = capacity.get(offer.id);
+  const price = Number(offer.price || 0);
+  if (!(most > 0) || most * price + 0.005 < Number(offer.minLimit || 0)) return null;
+  if (most >= Number(offer.availableAmount ?? offer.available ?? 0)) return offer;
+  return {
+    ...offer,
+    availableAmount: most,
+    available: most,
+    maxLimit: Math.min(Number(offer.maxLimit || 0), Math.floor(most * price * 100) / 100)
+  };
+}
+
 app.get('/api/p2p/offers', async (req, res) => {
   const side = String(req.query.side || 'buy').toLowerCase();
   const asset = String(req.query.asset || 'USDT').toUpperCase();
@@ -4191,8 +4207,16 @@ app.get('/api/p2p/offers', async (req, res) => {
       }
     } catch (_) { /* non-fatal — skip filter if session check fails */ }
 
-    const filtered = allOffers
-      .filter((offer) => !blockedSet.has(String(offer.createdByUserId || '')))
+    const unblocked = allOffers.filter((offer) => !blockedSet.has(String(offer.createdByUserId || '')));
+    let fillable = unblocked;
+    try {
+      const capacity = await walletService.sellAdCapacity(unblocked);
+      fillable = unblocked.map((offer) => fitAdToCapacity(offer, capacity)).filter(Boolean);
+    } catch (error) {
+      console.error('[p2p-offers] seller balance check failed:', error.message);
+    }
+
+    const filtered = fillable
       .filter((offer) => {
         if (!payment) {
           return true;
@@ -4226,7 +4250,9 @@ app.get('/api/p2p/offers', async (req, res) => {
     }
     let fundedAds = new Set();
     try {
-      fundedAds = await walletService.fundedSellAds(paginated);
+      // judged on the ads as stored, not as cut down for display
+      const shown = new Set(paginated.map((offer) => offer.id));
+      fundedAds = await walletService.fundedSellAds(unblocked.filter((offer) => shown.has(offer.id)));
     } catch (error) {
       console.error('[p2p-offers] escrow check failed:', error.message);
     }
@@ -4368,7 +4394,18 @@ app.get('/api/p2p/ads/:adId', async (req, res) => {
   try {
     const offer = await repos.getOfferById(req.params.adId);
     if (!offer) return res.status(404).json({ message: 'Ad not found.' });
-    return res.json({ success: true, ad: toPublicAd(offer, await getOptionalP2PViewerId(req)) });
+    const viewerId = await getOptionalP2PViewerId(req);
+    let shown = offer;
+    // the buy page offers only what the seller can deliver; the owner sees the ad as stored
+    if (viewerId !== String(offer.createdByUserId || '')) {
+      try {
+        const capacity = await walletService.sellAdCapacity([offer]);
+        shown = fitAdToCapacity(offer, capacity) || { ...offer, availableAmount: 0, available: 0 };
+      } catch (error) {
+        console.error('[p2p-ad] seller balance check failed:', error.message);
+      }
+    }
+    return res.json({ success: true, ad: toPublicAd(shown, viewerId) });
   } catch (error) {
     return res.status(500).json({ message: 'Server error.' });
   }
@@ -4689,7 +4726,19 @@ app.get('/api/p2p/my-ads', requiresP2PUser, async (req, res) => {
     const userId = req.p2pUser.userId;
     const allOffers = await repos.listOffers({ excludeDemo: true });
     const mine = allOffers.filter(o => o.createdByUserId === userId && o.status !== 'DELETED');
-    return res.json({ offers: mine });
+    // tell the owner when a sell ad is left out of the list for lack of USDT
+    let offers = mine;
+    try {
+      const capacity = await walletService.sellAdCapacity(mine);
+      offers = mine.map((o) => (fitAdToCapacity(o, capacity) ? o : {
+        ...o,
+        hiddenFromBuyers: true,
+        usdtNeeded: Math.max(0, Math.ceil((Number(o.minLimit || 0) / Number(o.price || 1) - capacity.get(o.id)) * 100) / 100)
+      }));
+    } catch (error) {
+      console.error('[p2p-my-ads] seller balance check failed:', error.message);
+    }
+    return res.json({ offers });
   } catch (err) {
     return res.status(500).json({ message: 'Server error.' });
   }
@@ -5326,12 +5375,7 @@ app.post('/api/admin/users/:userId/unlock-locked', requiresAdminSession, async (
     const wallet = await cols.wallets.findOne({ userId: targetUserId });
     if (!wallet) return res.status(404).json({ success: false, message: 'Wallet not found for this user.' });
 
-    const locked = Number(wallet.p2pLocked ?? wallet.lockedBalance ?? 0);
-    if (!(locked > 0)) {
-      return res.status(400).json({ success: false, message: 'User has no locked balance to unlock.' });
-    }
-
-    await walletService.unlockFunds(targetUserId, locked, {
+    const result = await walletService.unlockFreeLocked(targetUserId, {
       type: 'refund',
       username: wallet.username || '',
       referenceId: `admin_unlock_${targetUserId}_${Date.now()}`,
@@ -5341,13 +5385,15 @@ app.post('/api/admin/users/:userId/unlock-locked', requiresAdminSession, async (
     const updated = await cols.wallets.findOne({ userId: targetUserId });
     return res.json({
       success: true,
-      message: `Unlocked ${locked} USDT to available balance.`,
-      unlocked: locked,
+      message: `Unlocked ${result.unlocked} USDT to available balance.` +
+        (result.stillLocked > 0 ? ` ${result.stillLocked} USDT stays locked for the security deposit, ads, open orders or withdrawals.` : ''),
+      unlocked: result.unlocked,
       availableBalance: Number(updated?.availableBalance ?? updated?.balance ?? 0),
       lockedBalance: Number(updated?.p2pLocked ?? updated?.lockedBalance ?? 0)
     });
   } catch (err) {
-    return res.status(500).json({ success: false, message: String(err?.message || 'Server error while unlocking balance.') });
+    const status = Number(err?.status) >= 400 && Number(err?.status) < 500 ? Number(err.status) : 500;
+    return res.status(status).json({ success: false, message: String(err?.message || 'Server error while unlocking balance.') });
   }
 });
 
