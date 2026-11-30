@@ -3121,21 +3121,34 @@ app.post('/api/wallet/transfer', requiresP2PUser, (req, res) => {
 
 const WALLET_CONVERT_COINS = new Set(['USDT', 'BTC', 'ETH', 'BNB', 'XRP']);
 
-async function getConvertUsdtPrice(coinSymbol) {
-  if (coinSymbol === 'USDT') return 1;
+// Binance's market-data host: the same API as api.binance.com, which refuses the US region the server runs in.
+const BINANCE_REST_HOST = String(process.env.BINANCE_REST_HOST || 'data-api.binance.vision').trim();
+// A pair that has stopped trading keeps answering with its last price; one this old is not a market price.
+const LIVE_PRICE_MAX_AGE_MS = 10 * 60 * 1000;
+
+// The price balances are exchanged at (convert and spot orders): live from the market, or 0.
+// Never a built-in or made-up figure — createFallbackTickerSnapshot() is for display only.
+async function getLiveUsdtPrice(symbol) {
   try {
-    const tickerRes = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbol=${coinSymbol}USDT`);
-    const tickerRaw = await tickerRes.json();
-    if (tickerRes.ok && tickerRaw && Number(tickerRaw.lastPrice) > 0) {
-      return Number(tickerRaw.lastPrice);
-    }
-  } catch (_) {}
-  const fallback = createFallbackTickerSnapshot([`${coinSymbol}USDT`])[0];
-  return Number(fallback?.lastPrice || 0);
+    const response = await fetch(
+      `https://${BINANCE_REST_HOST}/api/v3/ticker/24hr?symbol=${encodeURIComponent(symbol)}`,
+      { signal: AbortSignal.timeout(8000) }
+    );
+    const ticker = await response.json();
+    const price = Number(ticker?.lastPrice);
+    const fresh = Date.now() - Number(ticker?.closeTime) < LIVE_PRICE_MAX_AGE_MS;
+    return response.ok && ticker?.symbol === symbol && fresh && Number.isFinite(price) && price > 0 ? price : 0;
+  } catch (_) {
+    return 0;
+  }
 }
 
-// Instant coin swap within the spot wallet, priced off the same live Binance
-// reference used by /api/trade/orders. Only USDT + the 5 coins the Convert
+async function getConvertUsdtPrice(coinSymbol) {
+  return coinSymbol === 'USDT' ? 1 : getLiveUsdtPrice(`${coinSymbol}USDT`);
+}
+
+// Instant coin swap within the spot wallet, priced off the same live market
+// price as /api/trade/orders. Only USDT + the 5 coins the Convert
 // screen's coin picker supports are allowed (CV_COINS in wallet.html).
 app.post('/api/wallet/convert', requiresP2PUser, async (req, res) => {
   try {
@@ -3436,6 +3449,9 @@ app.post('/api/withdrawals/send-otp', requiresP2PUser, async (req, res) => {
   }
 });
 
+// What a USDT withdrawal costs on each network that normalizeUsdtNetwork() can return.
+const WITHDRAWAL_NETWORK_FEES = Object.freeze({ TRC20: 1, BEP20: 1, ERC20: 5 });
+
 app.post(
   '/api/withdrawals',
   requiresP2PUser,
@@ -3454,12 +3470,25 @@ app.post(
     const requestedNetwork = String(req.body.network || req.body.chain || req.body.blockchain || '').trim();
     const network = normalizeUsdtNetwork(requestedNetwork || 'TRC20');
     const requestIp = getRequestIp(req);
-    const networkFeeMap = { TRC20: 1, BEP20: 1, ERC20: 5, MORPH: 1 };
-    const fee = req.body.fee != null ? Number(req.body.fee) : (networkFeeMap[network] || 1);
+    // The server alone decides the fee; a `fee` sent by the client is ignored.
+    const fee = WITHDRAWAL_NETWORK_FEES[network];
 
-    if (currency === 'USDT' && !isValidAddressForNetwork(address, network)) {
+    // A withdrawal is paid out of the wallet's single USDT balance, so no other coin can be asked for.
+    if (currency !== 'USDT') {
+      return res.status(400).json({
+        message: 'Only USDT withdrawals are available right now.'
+      });
+    }
+
+    if (!isValidAddressForNetwork(address, network)) {
       return res.status(400).json({
         message: `Invalid ${network} withdrawal address format.`
+      });
+    }
+
+    if (!(amount > fee)) {
+      return res.status(400).json({
+        message: `Withdrawal amount must be more than the ${fee} USDT network fee.`
       });
     }
 
@@ -3648,7 +3677,7 @@ app.post('/api/withdrawals/:requestId/cancel', requiresP2PUser, async (req, res)
 app.get('/api/v3/ticker/24hr', async (req, res) => {
   try {
     const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
-    const upstream = await fetch(`https://api.binance.com/api/v3/ticker/24hr${qs}`);
+    const upstream = await fetch(`https://${BINANCE_REST_HOST}/api/v3/ticker/24hr${qs}`);
     const data = await upstream.json();
     res.set('Cache-Control', 'public, max-age=10');
     res.json(data);
@@ -3668,7 +3697,7 @@ app.get('/api/p2p/exchange-ticker', async (req, res) => {
 
   try {
     const response = await fetch(
-      `https://api.binance.com/api/v3/ticker/24hr?symbols=${encodedSymbols}`
+      `https://${BINANCE_REST_HOST}/api/v3/ticker/24hr?symbols=${encodedSymbols}`
     );
     const data = await response.json();
 
@@ -3730,7 +3759,7 @@ app.get('/api/v1/market/tickers', async (req, res) => {
 
   try {
     const response = await fetch(
-      `https://api.binance.com/api/v3/ticker/24hr?symbols=${encodedSymbols}`
+      `https://${BINANCE_REST_HOST}/api/v3/ticker/24hr?symbols=${encodedSymbols}`
     );
     const data = await response.json();
 
@@ -3773,9 +3802,9 @@ app.get('/api/p2p/market-depth', async (req, res) => {
 
   try {
     const [tickerRes, depthRes, tradesRes] = await Promise.all([
-      fetch(`https://api.binance.com/api/v3/ticker/24hr?symbol=${encodeURIComponent(symbol)}`),
-      fetch(`https://api.binance.com/api/v3/depth?symbol=${encodeURIComponent(symbol)}&limit=12`),
-      fetch(`https://api.binance.com/api/v3/trades?symbol=${encodeURIComponent(symbol)}&limit=18`)
+      fetch(`https://${BINANCE_REST_HOST}/api/v3/ticker/24hr?symbol=${encodeURIComponent(symbol)}`),
+      fetch(`https://${BINANCE_REST_HOST}/api/v3/depth?symbol=${encodeURIComponent(symbol)}&limit=12`),
+      fetch(`https://${BINANCE_REST_HOST}/api/v3/trades?symbol=${encodeURIComponent(symbol)}&limit=18`)
     ]);
 
     const [tickerRaw, depthRaw, tradesRaw] = await Promise.all([tickerRes.json(), depthRes.json(), tradesRes.json()]);
@@ -3840,7 +3869,7 @@ app.get('/api/p2p/klines', async (req, res) => {
 
   try {
     const response = await fetch(
-      `https://api.binance.com/api/v3/klines?symbol=${encodeURIComponent(symbol)}&interval=${encodeURIComponent(interval)}&limit=${limit}`
+      `https://${BINANCE_REST_HOST}/api/v3/klines?symbol=${encodeURIComponent(symbol)}&interval=${encodeURIComponent(interval)}&limit=${limit}`
     );
     const raw = await response.json();
     if (!response.ok || !Array.isArray(raw)) {
@@ -3896,24 +3925,16 @@ app.post('/api/trade/orders', requiresP2PUser, async (req, res) => {
     return res.status(400).json({ message: 'Amount must be between 10 and 1,000,000 USDT.' });
   }
 
-  let referencePrice = 0;
-  let priceSource = 'fallback';
-  try {
-    const tickerRes = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbol=${encodeURIComponent(symbol)}`);
-    const tickerRaw = await tickerRes.json();
-    if (tickerRes.ok && tickerRaw && Number(tickerRaw.lastPrice) > 0) {
-      referencePrice = Number(tickerRaw.lastPrice);
-      priceSource = 'binance';
-    }
-  } catch (_) {}
-
-  if (!referencePrice || !Number.isFinite(referencePrice)) {
-    const fallbackTicker = createFallbackTickerSnapshot([symbol])[0];
-    referencePrice = Number(fallbackTicker.lastPrice || 0);
+  // the order is settled in USDT, so only a price quoted in USDT will do
+  if (!symbol.endsWith('USDT')) {
+    return res.status(400).json({ message: 'Only USDT pairs can be traded.' });
   }
-  if (!referencePrice || !Number.isFinite(referencePrice)) {
+
+  const referencePrice = await getLiveUsdtPrice(symbol);
+  if (!referencePrice) {
     return res.status(503).json({ message: 'Unable to get market price right now.' });
   }
+  const priceSource = 'binance';
 
   const estimatedQty = Number((amountUsdt / referencePrice).toFixed(8));
   const coinSymbol = symbol.replace(/USDT$/, '').replace(/PERP$/, '').toUpperCase();

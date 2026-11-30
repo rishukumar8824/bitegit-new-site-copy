@@ -1299,7 +1299,7 @@
     <div style="background:#111;border-radius:12px;padding:.75rem 1rem;margin-bottom:1rem">
       <div style="display:flex;justify-content:space-between;font-size:.82rem;margin-bottom:.35rem">
         <span style="color:#8a9bb5">Rate</span>
-        <span id="cvRate" style="color:#fff;font-weight:600">1 USDT ≈ 0.0000154 BTC</span>
+        <span id="cvRate" style="color:#fff;font-weight:600">Loading rate…</span>
       </div>
       <div style="display:flex;justify-content:space-between;font-size:.82rem">
         <span style="color:#8a9bb5">Fee</span>
@@ -1495,7 +1495,7 @@
   function toggleBalVis() {
     balVisible = !balVisible;
     var coin = ovCurrentCoin || 'USDT';
-    var shown = balLoaded ? (ovTotalUsdt * (OV_RATES[coin] || 1)).toFixed(OV_DECIMALS[coin] || 2) : '--';
+    var shown = balLoaded && LIVE_RATES[coin] ? (ovTotalUsdt * LIVE_RATES[coin]).toFixed(OV_DECIMALS[coin] || 2) : '--';
     document.getElementById('balVal').textContent = balVisible ? shown : '****';
     var eyeBtn = document.getElementById('eyeBtn');
     eyeBtn.innerHTML = balVisible
@@ -1567,7 +1567,32 @@
   }
 
   // Coin config
-  var OV_RATES    = { USDT:1, BTC:0.0000154, ETH:0.000268, BNB:0.00316, XRP:1.72 };
+  // Units of each coin that 1 USDT buys, at the live market price. A coin is missing while its price is
+  // unknown, and the page then shows no figure instead of an old or made-up one.
+  var LIVE_RATES = { USDT:1 };
+  var LIVE_RATE_COINS = ['BTC','ETH','BNB','XRP'];
+  function loadLiveRates() {
+    var symbols = LIVE_RATE_COINS.map(function(c){ return c + 'USDT'; }).join(',');
+    return fetch('/api/v1/market/tickers?symbols=' + symbols, { cache:'no-store' })
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        var next = { USDT:1 };
+        // anything but a live answer ("fallback" figures included) is not a price
+        if (d && d.source === 'binance' && Array.isArray(d.ticker)) d.ticker.forEach(function(t){
+          var price = Number(t.lastPrice);
+          if (price > 0) next[String(t.symbol).replace(/USDT$/, '')] = 1 / price;
+        });
+        LIVE_RATES = next;
+      })
+      .catch(function(){ LIVE_RATES = { USDT:1 }; })
+      .then(function(){ cvShowRate(); ovShowConverted(); });
+  }
+  // the top balance in a coin other than USDT follows the live price
+  function ovShowConverted() {
+    if (ovCurrentCoin === 'USDT' || !balVisible) return;
+    var rate = LIVE_RATES[ovCurrentCoin];
+    document.getElementById('balVal').textContent = balLoaded && rate ? (ovTotalUsdt * rate).toFixed(OV_DECIMALS[ovCurrentCoin] || 2) : '--';
+  }
   var OV_DECIMALS = { USDT:2, BTC:8, ETH:8, BNB:6, XRP:4 };
   var OV_FULL     = { USDT:'Tether USDT', BTC:'Bitcoin', ETH:'Ethereum', BNB:'BNB Chain', XRP:'Ripple' };
   var OV_SVG = {
@@ -1582,9 +1607,9 @@
 
   function ovSelectCoin(sym, el) {
     ovCurrentCoin = sym;
-    var rate = OV_RATES[sym] || 1;
+    var rate = LIVE_RATES[sym];
     var dec  = OV_DECIMALS[sym] || 2;
-    var converted = (ovTotalUsdt * rate).toFixed(dec);
+    var converted = rate ? (ovTotalUsdt * rate).toFixed(dec) : '--';
     // update top balance
     document.getElementById('balVal').textContent = balVisible ? converted : '****';
     document.getElementById('balUnit').childNodes[0].textContent = sym + ' ';
@@ -2393,13 +2418,7 @@
     BNB:  '<svg width="36" height="36" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="#f3ba2f"/><path d="M12.116 13.884L16 10l3.886 3.886 2.263-2.263L16 5.474l-6.149 6.147zM5.474 16l2.263-2.263 2.263 2.263-2.263 2.263zM12.116 18.116L16 22l3.886-3.886 2.264 2.262-.001.002L16 26.526l-6.149-6.148-.003-.003zM22 16l2.263-2.263 2.263 2.263-2.263 2.263zM18.354 15.998h.002L16 13.645l-1.769 1.77-.204.204-.428.428.001.001-.001.001 2.4 2.4 2.354-2.353.001-.098z" fill="#fff"/></svg>',
     XRP:  '<svg width="36" height="36" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="#346aa9"/><path d="M21.333 8h2.381l-5.19 5.19a3.69 3.69 0 01-5.048 0L8.286 8h2.381l3.999 3.999a2.07 2.07 0 002.668 0L21.333 8zM10.667 24H8.286l5.19-5.19a3.69 3.69 0 015.048 0L23.714 24h-2.381l-3.999-3.999a2.07 2.07 0 00-2.668 0L10.667 24z" fill="#fff"/></svg>'
   };
-  var CV_COINS = {
-    USDT: { rate:1 },
-    BTC:  { rate:0.0000154 },
-    ETH:  { rate:0.000268 },
-    BNB:  { rate:0.00316 },
-    XRP:  { rate:1.72 }
-  };
+  var CV_COINS = ['USDT','BTC','ETH','BNB','XRP'];
   var cvFrom = 'USDT', cvTo = 'BTC', cvPickerTarget = 'from';
 
   function cvRefreshUI() {
@@ -2407,15 +2426,25 @@
     document.getElementById('cvToSym').textContent   = cvTo;
     document.getElementById('cvFromIcon').innerHTML  = CV_SVGS[cvFrom];
     document.getElementById('cvToIcon').innerHTML    = CV_SVGS[cvTo];
-    var rate = CV_COINS[cvTo].rate / CV_COINS[cvFrom].rate;
-    document.getElementById('cvRate').textContent = '1 ' + cvFrom + ' ≈ ' + rate.toFixed(8).replace(/\.?0+$/, '') + ' ' + cvTo;
+    cvShowRate();
+  }
+
+  // how much of cvTo one cvFrom gets; 0 while either live price is unknown
+  function cvPairRate() {
+    var to = LIVE_RATES[cvTo], from = LIVE_RATES[cvFrom];
+    return to && from ? to / from : 0;
+  }
+
+  function cvShowRate() {
+    var rate = cvPairRate();
+    document.getElementById('cvRate').textContent = rate ? '1 ' + cvFrom + ' ≈ ' + rate.toFixed(8).replace(/\.?0+$/, '') + ' ' + cvTo : 'Rate unavailable';
     cvEstimate();
   }
 
   function cvEstimate() {
     var amt = parseFloat(document.getElementById('cvFromAmt').value) || 0;
-    var rate = CV_COINS[cvTo].rate / CV_COINS[cvFrom].rate;
-    var result = (amt * rate).toFixed(8).replace(/\.?0+$/, '') || '0';
+    var rate = cvPairRate();
+    var result = rate ? (amt * rate).toFixed(8).replace(/\.?0+$/, '') || '0' : '--';
     document.getElementById('cvToAmt').textContent = '≈' + result;
   }
 
@@ -2435,9 +2464,8 @@
     cvPickerTarget = target;
     var list = document.getElementById('cvCoinPickerList');
     list.innerHTML = '';
-    Object.keys(CV_COINS).forEach(function(sym) {
+    CV_COINS.forEach(function(sym) {
       if(sym === (target === 'from' ? cvTo : cvFrom)) return;
-      var c = CV_COINS[sym];
       var row = document.createElement('div');
       row.style.cssText = 'display:flex;align-items:center;gap:.75rem;padding:.8rem 0;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer';
       row.innerHTML = '<div style="flex-shrink:0">'+CV_SVGS[sym]+'</div>'
@@ -2455,6 +2483,7 @@
   function doConvert() {
     var amt = parseFloat(document.getElementById('cvFromAmt').value);
     if(!amt || amt <= 0) { showToast('Please enter amount'); return; }
+    if(!cvPairRate()) { showToast('Live rate is not available right now.'); loadLiveRates(); return; }
     var btn = document.querySelector('#screenConvert button[onclick="doConvert()"]');
     if(btn) { btn.disabled = true; btn.textContent = 'Converting...'; }
     bcvFetch('/wallet/convert', {
@@ -2480,6 +2509,9 @@
     });
   }
 
+  loadLiveRates();
+  setInterval(function(){ if(!document.hidden) loadLiveRates(); }, 20000);
+
   // init convert UI when screen opens
   // Auto-poll withdrawal status while on history screens
   var _wdPollTimer = null;
@@ -2501,6 +2533,7 @@
       var bal = parseFloat((document.getElementById('ovBal_USDT') || {}).textContent) || 0;
       document.getElementById('cvFromBal').textContent = bal.toFixed(2);
       cvRefreshUI();
+      loadLiveRates();
     }
     if(id === 'screenTransfer') {
       tfDirection = 'spot_to_funding';
