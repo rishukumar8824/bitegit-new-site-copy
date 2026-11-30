@@ -63,7 +63,7 @@ svg{display:block}
 .ad{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who who" "price price" "qty act" "pays act";column-gap:12px;padding:16px 14px;border-bottom:1px solid var(--line);font-size:12px}
 .ad-who{grid-area:who;min-width:0}.ad>.price{grid-area:price}.ad-qty{grid-area:qty}.ad>.pays{grid-area:pays}.ad-act{grid-area:act;align-self:end}
 .ad.best{grid-template-columns:1fr;grid-template-areas:"who" "price" "qty" "pays" "act";margin:4px 12px 8px;border:0;border-radius:14px;background:var(--soft);padding:16px;position:relative}
-.ad.best .stats,.ad.best .time{display:none}
+.ad.best .time{display:none}
 .ribbon{position:absolute;top:0;right:0;background:var(--accent-soft);color:var(--accent-text);font-size:12px;padding:3px 10px;border-radius:0 14px 0 10px}
 .ad-top{display:flex;align-items:center;gap:6px;margin-bottom:8px;min-width:0}
 .ad-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -71,7 +71,8 @@ svg{display:block}
 .ava{width:20px;height:20px;border-radius:50%;background:var(--accent);color:#000;font-size:10px;font-weight:600;display:grid;place-items:center;position:relative;flex:none}
 .ava.online::after{content:"";position:absolute;right:-1px;bottom:-1px;width:7px;height:7px;border-radius:50%;background:var(--green);border:1px solid var(--card)}
 .ad-top .time{margin-left:auto;color:var(--muted);display:flex;align-items:center;gap:3px}
-.stats{color:var(--muted);display:flex;gap:10px;margin-bottom:6px}
+.stats{color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 10px;margin-bottom:6px}
+.stats .escrow{color:var(--green);font-weight:600}
 .stats span+span{border-left:1px solid var(--line);padding-left:10px}
 .price{font-size:12px;margin-bottom:4px}
 .price b{font-size:20px;font-weight:600;margin-left:4px}
@@ -219,7 +220,6 @@ html.locked,html.locked body{overflow:hidden}
   .thead{color:var(--faint);font-size:12px;padding:12px;border-bottom:1px solid var(--line)}
   .ad{align-items:start;padding:20px 12px}
   .ad.best{margin:8px 0;background:none;border:1px solid var(--accent);border-radius:8px;padding:24px 11px 18px}
-  .ad.best .stats{display:flex}
   .ad .time{display:none}
   .ribbon{border-radius:0 7px 0 10px}
   .ad-top{font-size:13px;font-weight:600}

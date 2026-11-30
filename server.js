@@ -4224,6 +4224,12 @@ app.get('/api/p2p/offers', async (req, res) => {
     } catch (error) {
       console.error('[p2p-offers] merchant order stats failed:', error.message);
     }
+    let fundedAds = new Set();
+    try {
+      fundedAds = await walletService.fundedSellAds(paginated);
+    } catch (error) {
+      console.error('[p2p-offers] escrow check failed:', error.message);
+    }
     const enriched = paginated.map((offer) => {
       const userId = String(offer.createdByUserId || '').trim();
       const advertiserName = String(offer.advertiser || '').trim();
@@ -4254,7 +4260,12 @@ app.get('/api/p2p/offers', async (req, res) => {
 
       return {
         ...offer,
-        ...(stats ? { orders: stats.completed, completionRate: stats.completionRate } : {}),
+        ...(stats ? { orders: stats.completed } : {}),
+        ...(stats && stats.completionRate !== null ? { completionRate: stats.completionRate } : {}),
+        // which orders completionRate was worked out from; 'none' means there is no rate to show
+        rateFor: !stats || stats.completionRate === null ? 'none' : stats.hasEarlierRecord ? 'recent' : 'all',
+        noOrderRecord: !stats && !(Number(offer.orders) > 0),
+        escrowFunded: fundedAds.has(offer.id),
         merchantBadge,
         merchantBadges,
         baseOrders,
@@ -4370,6 +4381,8 @@ app.get('/api/p2p/ads/:adId/reputation', async (req, res) => {
     const ownerId = String(offer?.createdByUserId || '').trim();
     const reputation = ownerId ? await repos.getUserReputation(ownerId) : null;
     if (!reputation) return res.status(404).json({ message: 'Ad not found.' });
+    const stats = (await repos.getMerchantOrderStats([ownerId])).get(ownerId);
+    if (stats?.hasEarlierRecord) reputation.completedOrders = stats.completed;
     return res.json(reputation);
   } catch (error) {
     return res.status(500).json({ message: 'Server error.' });
