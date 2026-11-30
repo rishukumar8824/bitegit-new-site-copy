@@ -1306,6 +1306,19 @@ body.p2p-kyc-open { overflow: hidden; }
   margin-bottom: 2rem;
 }
 
+/* Desktop /p2p-classic#post and #ads: the Post Ad panel takes the page. */
+@media (min-width: 769px) {
+  body.p2p-ads-open .p2p-main-wrap > :not(#ads) {
+    display: none !important;
+  }
+
+  body.p2p-ads-open #ads {
+    display: block !important;
+    max-width: 760px;
+    margin: 2rem auto;
+  }
+}
+
 .p2p-orders-head {
   display: flex;
   align-items: center;

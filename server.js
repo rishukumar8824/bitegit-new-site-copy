@@ -4492,7 +4492,27 @@ app.post('/api/p2p/orders/:orderId/cancel', requiresP2PUser, async (req, res) =>
   }
 });
 
+// One ad post per user at a time: two requests together would both pass the
+// one-ad-per-side check and lock the USDT twice.
+const adPostsInFlight = new Set();
+
 async function createP2PAdController(req, res) {
+  const key = String(req.p2pUser.id || '').trim();
+  if (adPostsInFlight.has(key)) {
+    return res.status(409).json({
+      message: 'Your ad is already being posted. Please wait.',
+      code: 'AD_POST_IN_PROGRESS'
+    });
+  }
+  adPostsInFlight.add(key);
+  try {
+    return await postP2PAd(req, res);
+  } finally {
+    adPostsInFlight.delete(key);
+  }
+}
+
+async function postP2PAd(req, res) {
   try {
     const userId = String(req.p2pUser.id || '').trim();
     const username = String(req.p2pUser.username || '').trim();
@@ -4570,7 +4590,8 @@ async function createP2PAdController(req, res) {
     }
 
     const existingOfType = await cols.p2pOffers.countDocuments({
-      $or: [{ createdByUserId: userId }, { advertiser: username }],
+      // Usernames repeat (john@a.com, john@b.com), so a name only counts for ads with no owner id.
+      $or: [{ createdByUserId: userId }, { advertiser: username, createdByUserId: { $in: [null, ''] } }],
       adType: requestedType,
       status: { $ne: 'DELETED' }
     });

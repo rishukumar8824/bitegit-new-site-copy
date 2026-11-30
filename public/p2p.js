@@ -8117,7 +8117,6 @@ window.toggleMobAd = async function(offerId, newStatus) {
       body: JSON.stringify({ status: newStatus })
     });
     if (!res.ok) { var d = await res.json(); throw new Error(d.message); }
-    _mobPostAdInited = false;
     initMobPostAdScreen();
   } catch(err) { alert(err.message || 'Failed to update ad.'); }
 };
@@ -8130,7 +8129,7 @@ window.deleteMobAd = async function(offerId) {
     // Switch to Create tab so the refreshed screen shows create form
     var createTab = document.querySelector('.mob-ptab[data-ptab="create"]');
     if (createTab) createTab.click();
-    _mobPostAdInited = false;
+    // Refreshes the list only; the form keeps its single submit handler.
     initMobPostAdScreen();
     loadOffers();
   } catch(err) { alert(err.message || 'Failed to delete ad.'); }
@@ -8275,9 +8274,20 @@ window.deleteMobAd = async function(offerId) {
   // keeping the ad list underneath out of sight while the account is checked.
   async function openAdsFromLink(hash, cameFromDeepLink) {
     if (!isMobileViewport()) {
+      try {
+        var meRes = await fetch('/api/p2p/me', { credentials: 'include', cache: 'no-store' });
+        var me = await meRes.json();
+        if (meRes.ok && !me.loggedIn) {
+          window.location.replace('/login?redirect=' + encodeURIComponent('/p2p-classic#' + hash));
+          return;
+        }
+        if (!currentUser && me.user) currentUser = normalizeCurrentUserPayload(me.user);
+      } catch (_) {}
+      document.body.classList.add('p2p-ads-open');
       revealPage();
-      var section = document.getElementById('ads');
-      if (section) setTimeout(function() { section.scrollIntoView(); }, 400);
+      window.scrollTo(0, 0);
+      await loadMyAds();
+      if (hash === 'ads' && myAdsList) myAdsList.scrollIntoView({ block: 'nearest' });
       return;
     }
     try {
