@@ -281,7 +281,8 @@
     '[class*="bg-[rgba(15,17,"]{background-color:#f4f5f7!important}' +
     // white lettering written for the black pages
     'html[data-cvx-page="about"] .text-always_white,[class*="bg-[#000000]"] .text-always_white,' +
-    'html[data-cvx-page="affiliate"] h3.text-white,[class*="bg-[#1f2023]"][class*="text-white"]{color:#111214!important}' +
+    'html[data-cvx-page="affiliate"] h3.text-white,[class*="bg-[#1f2023]"][class*="text-white"],' +
+    '[class~="bg-[#070708]"] .text-white{color:#111214!important}' +
     // the phone picture and ticker must not cover the desktop picture
     '@media (min-width:768px){#heroBannerMobileLink,#heroTickerGrid{visibility:hidden}}' +
     // a dark frame drawn over the promo cards
