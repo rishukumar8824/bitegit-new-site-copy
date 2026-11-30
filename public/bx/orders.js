@@ -133,7 +133,7 @@
     if (failed && !orders) {
       $('list').innerHTML = '<div class="state">' + esc(failed) + '<br><button type="button" data-retry>Try again</button></div>';
     } else if (!orders || (!list.length && !complete && !failed)) {
-      $('list').innerHTML = '<div class="state"><div class="spin"></div></div>';
+      $('list').innerHTML = new Array(5).join('<div class="sk-ad" aria-hidden="true"><div><i class="sk" style="width:40%;height:14px"></i><i class="sk" style="width:65%;height:12px"></i><i class="sk" style="width:55%;height:12px"></i></div><i class="sk" style="width:100%;height:28px"></i></div>');
     } else if (!list.length) {
       $('list').innerHTML = '<div class="state">' + B.icons.empty + 'No Records</div>';
     } else {

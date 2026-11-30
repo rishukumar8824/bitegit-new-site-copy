@@ -4245,19 +4245,17 @@ app.get('/api/p2p/offers', async (req, res) => {
     // One query for the whole page of cards, to keep the list quick. If it fails
     // the cards fall back to the ad's own numbers.
     let merchantStats = new Map();
-    try {
-      merchantStats = await repos.getMerchantOrderStats(paginated.map((offer) => offer.createdByUserId));
-    } catch (error) {
-      console.error('[p2p-offers] merchant order stats failed:', error.message);
-    }
     let fundedAds = new Set();
-    try {
-      // judged on the ads as stored, not as cut down for display
-      const shown = new Set(paginated.map((offer) => offer.id));
-      fundedAds = await walletService.fundedSellAds(unblocked.filter((offer) => shown.has(offer.id)));
-    } catch (error) {
-      console.error('[p2p-offers] escrow check failed:', error.message);
-    }
+    // judged on the ads as stored, not as cut down for display
+    const shown = new Set(paginated.map((offer) => offer.id));
+    await Promise.all([
+      repos.getMerchantOrderStats(paginated.map((offer) => offer.createdByUserId))
+        .then((stats) => { merchantStats = stats; })
+        .catch((error) => console.error('[p2p-offers] merchant order stats failed:', error.message)),
+      walletService.fundedSellAds(unblocked.filter((offer) => shown.has(offer.id)))
+        .then((funded) => { fundedAds = funded; })
+        .catch((error) => console.error('[p2p-offers] escrow check failed:', error.message))
+    ]);
     const enriched = paginated.map((offer) => {
       const userId = String(offer.createdByUserId || '').trim();
       const advertiserName = String(offer.advertiser || '').trim();
@@ -7980,11 +7978,16 @@ async function boot() {
         if (userId) {
           const cols = getCollections();
           const now = Date.now();
-          const activeCount = await cols.p2pOrders.countDocuments({
-            buyerUserId: userId,
-            status: { $in: ['CREATED', 'PAYMENT_SENT', 'PAID'] },
-            expiresAt: { $gt: now }
-          });
+          const adId = String(req.body.adId || req.body.offerId || '').trim();
+          const [activeCount, offer, profile] = await Promise.all([
+            cols.p2pOrders.countDocuments({
+              buyerUserId: userId,
+              status: { $in: ['CREATED', 'PAYMENT_SENT', 'PAID'] },
+              expiresAt: { $gt: now }
+            }),
+            adId ? cols.p2pOffers.findOne({ id: adId }) : null,
+            adId ? cols.adminUserProfiles.findOne({ userId }) : null
+          ]);
           if (activeCount >= 2) {
             return res.status(400).json({ success: false, message: 'You already have 2 active orders. Complete or cancel one first.' });
           }
@@ -7993,12 +7996,9 @@ async function boot() {
           // taking a SELL ad makes you the buyer, taking a BUY ad makes you
           // the seller in this trade — check the restriction that matches
           // what the current user would actually be doing.
-          const adId = String(req.body.adId || req.body.offerId || '').trim();
           if (adId) {
-            const offer = await cols.p2pOffers.findOne({ id: adId });
             const offerType = String(offer?.type || '').trim().toUpperCase();
             if (offerType === 'SELL' || offerType === 'BUY') {
-              const profile = await cols.adminUserProfiles.findOne({ userId });
               if (offerType === 'SELL' && profile?.buyRestricted === true) {
                 return res.status(403).json({ success: false, message: 'You cannot buy on P2P right now. Contact support if you believe this is a mistake.', code: 'BUY_RESTRICTED' });
               }

@@ -98,8 +98,8 @@
     var amount = Number(o.fiatAmount || o.amountInr || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     var html = '<div class="of-card">' + (isSeller
       ? '<em>Important:</em> release only after you see the money in your own account.'
-      : 'Order submitted. <em>Important:</em> payment details can differ for every order. Use only the details shown for this order and do not reuse old ones.') + '</div>' +
-      '<div class="of-card alert">Stay alert for scams. Do not chat or pay outside this order, and check every detail yourself.</div>' +
+      : 'Order submitted. <em>Important:</em> payment details can differ for every order. Use only the details shown for this order and do not reuse old ones.') +
+      ' Keep the chat and payment inside this order.</div>' +
       '<div class="of-card"><b>' + label + '</b><br>Order No. ' + escHtml(o.reference || o.id) +
       '<br><b class="of-buy">' + (isSeller ? 'Sell' : 'Buy') + '</b> ' + escHtml(o.asset || 'USDT') +
       '<br>Quantity ' + Number(o.cryptoAmount || o.assetAmount || 0).toFixed(4) +

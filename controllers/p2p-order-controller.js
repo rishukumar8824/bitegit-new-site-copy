@@ -120,7 +120,7 @@ function createP2POrderController({ repos, walletService, orderTtlMs = 15 * 60 *
 
       // Up to 2 active/disputed orders at once — a dispute stuck on one order
       // shouldn't stop the user placing another.
-      const myActive = await repos.listMyActiveOrders(req.p2pUser.id);
+      const [myActive, offer] = await Promise.all([repos.listMyActiveOrders(req.p2pUser.id), repos.getOfferById(adId)]);
       const activeOrders = myActive.filter(o => ['CREATED', 'PENDING', 'PAYMENT_SENT', 'PAID', 'DISPUTED'].includes(o.status));
       if (activeOrders.length >= 2) {
         const disputed = activeOrders.some(o => o.status === 'DISPUTED');
@@ -130,7 +130,6 @@ function createP2POrderController({ repos, walletService, orderTtlMs = 15 * 60 *
         return res.status(409).json({ success: false, message: msg, code: 'ACTIVE_ORDER_EXISTS' });
       }
 
-      const offer = await repos.getOfferById(adId);
       if (!offer) {
         return res.status(404).json({ success: false, message: 'Ad not found.' });
       }

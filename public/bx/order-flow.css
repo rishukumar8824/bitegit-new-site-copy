@@ -42,7 +42,6 @@ body[data-of-state="release"] #ogNextBtn { display: none !important; }
 .of-card { border-radius: 10px; padding: 10px 12px; font-size: 12px; line-height: 1.6; background: rgba(255, 255, 255, 0.06); color: #a6abb2; }
 .of-card b { color: #fff; }
 .of-card em { font-style: normal; color: #ef454a; font-weight: 600; }
-.of-card.alert { background: rgba(239, 69, 74, 0.12); color: #d9dbde; }
 .of-card .of-buy { color: #20b26c; }
 
 /* ---------- buy panel ---------- */
@@ -97,3 +96,32 @@ body[data-of-state="release"] #ogNextBtn { display: none !important; }
   #screen-buy .bottom-fixed { grid-column: 2; grid-row: 7; position: static !important; }
   #screen-buy .of-protect { grid-column: 2; grid-row: 8; align-self: start; padding-top: 0; }
 }
+
+/* chat text: sizes and weights of the reference chat */
+#screen-chat, #screen-chat input, #screen-chat button { font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+#screen-chat .topbar .title { font-size: 15.3px; font-weight: 600; line-height: 16px; }
+#screen-chat .online-text { font-size: 12px; font-weight: 500; line-height: 16px; }
+#screen-chat .msg-time { font-size: 12px; line-height: 18px; color: #a1a5ab; }
+#screen-chat .msg-sender, #screen-chat .msg-bubble-wrap > div:not(.msg-bubble) { font-size: 12px !important; line-height: 18px; color: #a1a5ab !important; }
+#screen-chat .msg-bubble { font-size: 14px; font-weight: 400; line-height: 22px; padding: 9px 12px; border-radius: 8px; overflow-wrap: anywhere; }
+#screen-chat .msg-bubble-wrap img { border-radius: 8px !important; }
+#screen-chat .system-msg { font-size: 14px; font-weight: 400; line-height: 20px; padding: 9px 16px; border: 0; border-radius: 8px; margin: 8px 0; }
+#screen-chat .system-msg .sys-meta { font-size: 12px; line-height: 18px; }
+#screen-chat .of-card { font-size: 14px; line-height: 22px; padding: 12px 16px; border-radius: 8px; }
+#screen-chat .chat-input { font-size: 16px; font-weight: 500; line-height: 21px; }
+
+/* page skeleton while the ad or the order is on its way */
+#loadingOverlay { background: #000; }
+.of-skel { width: 100%; max-width: 480px; padding: 18px 20px; display: flex; flex-direction: column; gap: 18px; overflow: hidden; }
+.of-skel i { display: block; flex: none; border-radius: 8px; background: rgba(255, 255, 255, 0.08); animation: of-skel 1.2s ease-in-out infinite; }
+.of-skel span { display: flex; justify-content: space-between; }
+@keyframes of-skel { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .of-skel i { animation: none; } }
+#screen-chat .msg-own { font-size: 14px !important; font-weight: 400; line-height: 22px; padding: 9px 12px !important; border-radius: 8px !important; overflow-wrap: anywhere; }
+#screen-chat .msg-own-time { font-size: 12px !important; line-height: 18px; color: #a1a5ab !important; }
+/* amount and time on the left of the Pay button */
+#screen-chat #chatPayBar { justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0 2px; }
+#screen-chat #chatPayBar .amount { font-size: 16px; font-weight: 600; line-height: 22px; }
+#screen-chat #chatPayBar .ctimer { font-size: 12px; line-height: 18px; color: #8b8f96; }
+#screen-chat #chatPayBar .ctimer span { color: #f7a600; font-weight: 600; }
+

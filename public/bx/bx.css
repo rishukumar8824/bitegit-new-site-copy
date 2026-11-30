@@ -62,7 +62,7 @@ svg{display:block}
 .thead{display:none}
 .ad{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who who" "price price" "qty act" "pays act";column-gap:12px;padding:16px 14px;border-bottom:1px solid var(--line);font-size:12px}
 .ad-who{grid-area:who;min-width:0}.ad>.price{grid-area:price}.ad-qty{grid-area:qty}.ad>.pays{grid-area:pays}.ad-act{grid-area:act;align-self:end}
-.ad.best{grid-template-columns:1fr;grid-template-areas:"who" "price" "qty" "pays" "act";margin:4px 12px 8px;border:0;border-radius:14px;background:var(--soft);padding:16px;position:relative}
+.ad.best{grid-template-columns:1fr;grid-template-areas:"who" "price" "qty" "pays" "act";margin:4px 12px 8px;border:1px solid var(--accent);border-radius:14px;background:var(--soft);padding:16px;position:relative}
 .ad.best .time{display:none}
 .ribbon{position:absolute;top:0;right:0;background:var(--accent-soft);color:var(--accent-text);font-size:12px;padding:3px 10px;border-radius:0 14px 0 10px}
 .ad-top{display:flex;align-items:center;gap:6px;margin-bottom:8px;min-width:0}
@@ -374,3 +374,37 @@ html[data-theme=dark] .bnav img{filter:brightness(0) invert(1)}
 .cap-done{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#34363c;border-radius:0 0 8px 8px;color:var(--green)}
 .cap-done b{font-size:17px;font-weight:500}.cap-done span{font-size:13px;color:#d6d8dc}
 .cap[data-state=success] .cap-done{display:flex}
+
+/* P2P page: the sections under the ad list */
+.info .sub{text-align:center;color:var(--muted);max-width:620px;margin:-6px auto 18px;line-height:1.6}
+.switch{display:flex;width:max-content;max-width:100%;margin:0 auto 22px;background:var(--soft);border-radius:100px;padding:3px}
+.switch button{padding:8px 18px;border-radius:100px;color:var(--muted);font-weight:600;font-size:13px}
+.switch button.on{background:var(--card);color:var(--text);box-shadow:var(--shadow)}
+.steps{display:grid;gap:18px;max-width:1160px;margin:0 auto}
+.steps[hidden],.faq-pane[hidden]{display:none}
+.step .dot{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--soft2);font-size:12px;font-weight:600;margin:0 auto 8px}
+.step h3{text-align:center;font-size:14px;margin-bottom:12px}
+.step-card{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 16px;min-height:150px}
+.step-card p{flex:1;line-height:1.6}
+.step-card img{flex:none;width:112px;height:112px}
+.why{display:grid;gap:22px;align-items:center;max-width:1160px;margin:44px auto}
+.why img{width:100%;height:auto;border-radius:18px}
+.why h2{text-align:left}
+.why p{margin-bottom:10px;line-height:1.6}
+.paygrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-width:760px;margin:0 auto 44px;padding:0;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.paygrid li{display:grid;place-items:center;text-align:center;min-height:66px;padding:8px;font-weight:600;font-size:12px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.paygrid li:nth-child(3n){border-right:0}
+.paygrid li:nth-last-child(-n+3){border-bottom:0}
+@media (min-width:769px){
+  .steps{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .why{grid-template-columns:1fr 1fr;gap:48px;margin:64px auto}
+  .step-card p{font-size:15px}
+}
+
+/* placeholders in the shape of what is loading */
+.sk{display:block;background:var(--soft2);border-radius:6px;animation:sk 1.2s ease-in-out infinite}
+@keyframes sk{50%{opacity:.45}}
+.sk-ad{padding:16px 14px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:end}
+.sk-ad>div{display:grid;gap:10px}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}}
+

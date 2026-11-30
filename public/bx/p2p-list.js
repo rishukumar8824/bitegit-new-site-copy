@@ -102,10 +102,30 @@
     $('pager').innerHTML = pager;
   }
 
+  // the shape of the ad cards, shown until the first ads arrive
+  function skeleton() {
+    var bar = function (w, h) { return '<i class="sk" style="width:' + w + ';height:' + (h || 12) + 'px"></i>'; };
+    var card = '<div class="sk-ad" aria-hidden="true"><div>' + bar('45%') + bar('30%', 20) + bar('60%') + bar('70%') + '</div>' + bar('100%', 40) + '</div>';
+    return new Array(PER_PAGE + 1).join(card);
+  }
+
+  // switches in the sections under the list
+  ['steps', 'faq'].forEach(function (name) {
+    var buttons = document.querySelectorAll('[data-' + name + ']');
+    buttons.forEach(function (button) {
+      button.addEventListener('click', function () {
+        buttons.forEach(function (b) { b.classList.toggle('on', b === button); });
+        document.querySelectorAll('[data-' + name + '-pane]').forEach(function (pane) {
+          pane.hidden = pane.getAttribute('data-' + name + '-pane') !== button.getAttribute('data-' + name);
+        });
+      });
+    });
+  });
+
   function load(silent) {
     var side = state.side, seq = ++loadSeq;
     if (!cache[side] && B.lastOffers(side)) { cache[side] = B.lastOffers(side); render(); }
-    if (!silent && !cache[side]) { $('list').innerHTML = '<div class="state"><div class="spin"></div></div>'; $('pager').innerHTML = ''; }
+    if (!silent && !cache[side]) { $('list').innerHTML = skeleton(); $('pager').innerHTML = ''; }
     B.offers(side).then(function (list) {
       cache[side] = list;
       if (seq === loadSeq) render();
