@@ -1332,10 +1332,10 @@ function setAdCreateMeta(text, type = '') {
   }
 }
 
-// A sell ad leaves the buyers' list while the wallet cannot cover its minimum order.
+// Buyers cannot take a sell ad while the wallet cannot cover its minimum order.
 function myAdHiddenNote(offer) {
   if (!offer.hiddenFromBuyers) return '';
-  return '<div class="my-ad-hidden" style="margin:8px 0;color:#ef454a;font-size:12px;font-weight:600;">Not shown to buyers: add at least ' +
+  return '<div class="my-ad-hidden" style="margin:8px 0;color:#ef454a;font-size:12px;font-weight:600;">Buyers see this ad as Unavailable: add at least ' +
     Number(offer.usdtNeeded || 0) + ' USDT to your wallet.</div>';
 }
 

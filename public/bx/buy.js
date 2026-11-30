@@ -13,7 +13,7 @@
     var dir = state.side === 'buy' ? 1 : -1;
     var mine = user ? String(user.username || '').toLowerCase() : '';
     return (cache[state.side] || []).filter(function (o) {
-      return o.price > 0 && (!state.payment || (o.payments || []).indexOf(state.payment) >= 0) &&
+      return o.price > 0 && !o.unavailable && (!state.payment || (o.payments || []).indexOf(state.payment) >= 0) &&
         (!mine || String(o.createdByUsername || '').toLowerCase() !== mine);
     }).sort(function (a, b) { return dir * (a.price - b.price); });
   }

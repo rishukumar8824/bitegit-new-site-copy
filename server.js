@@ -4211,7 +4211,8 @@ app.get('/api/p2p/offers', async (req, res) => {
     let fillable = unblocked;
     try {
       const capacity = await walletService.sellAdCapacity(unblocked);
-      fillable = unblocked.map((offer) => fitAdToCapacity(offer, capacity)).filter(Boolean);
+      // an ad its seller cannot fill stays listed, marked so that buyers are not sent into it
+      fillable = unblocked.map((offer) => fitAdToCapacity(offer, capacity) || { ...offer, unavailable: true });
     } catch (error) {
       console.error('[p2p-offers] seller balance check failed:', error.message);
     }
@@ -4235,7 +4236,8 @@ app.get('/api/p2p/offers', async (req, res) => {
         }
         return amount >= offer.minLimit && amount <= offer.maxLimit;
       })
-      .sort((a, b) => a.price - b.price); // lowest price first for both sides
+      // ads that can be filled first, then lowest price first for both sides
+      .sort((a, b) => Number(Boolean(a.unavailable)) - Number(Boolean(b.unavailable)) || a.price - b.price);
 
     const totalCount = filtered.length;
     const paginated = filtered.slice(pageOffset, pageOffset + pageSize);
@@ -4726,7 +4728,7 @@ app.get('/api/p2p/my-ads', requiresP2PUser, async (req, res) => {
     const userId = req.p2pUser.userId;
     const allOffers = await repos.listOffers({ excludeDemo: true });
     const mine = allOffers.filter(o => o.createdByUserId === userId && o.status !== 'DELETED');
-    // tell the owner when a sell ad is left out of the list for lack of USDT
+    // tell the owner when buyers cannot take a sell ad for lack of USDT
     let offers = mine;
     try {
       const capacity = await walletService.sellAdCapacity(mine);

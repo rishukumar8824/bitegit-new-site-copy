@@ -32,6 +32,7 @@
     // Buyers want the lowest price first, sellers the highest.
     var dir = state.side === 'buy' ? 1 : -1;
     list.sort(function (a, b) {
+      if (!a.unavailable !== !b.unavailable) return a.unavailable ? 1 : -1; // fillable ads first
       if (state.sort === 'orders') return Number(b.orders || 0) - Number(a.orders || 0);
       if (state.sort === 'rate') return completion(b) - completion(a);
       return dir * (a.price - b.price);
@@ -46,6 +47,8 @@
       (state.amount ? '&amount=' + state.amount : '') + (state.payment ? '&pm=' + encodeURIComponent(state.payment) : '');
     var btn = own
       ? '<span class="trade off">Your Ad</span>'
+      : o.unavailable
+      ? '<span class="trade off" aria-disabled="true">Unavailable</span>'
       : '<a class="trade' + (state.side === 'sell' ? ' sell' : '') + '" href="' + esc(user ? flow : B.loginUrl(flow)) + '">' + action + ' ' + esc(o.asset) + '</a>';
     var name = o.advertiser || o.createdByUsername || 'Trader';
     // Only what is on record: completed orders and their rate, or "New" when there is none.
@@ -62,7 +65,7 @@
       '<div class="ad-who"><div class="ad-top"><span class="ava' + (o.onlineStatus === 'online' ? ' online' : '') + '">' + esc(name.charAt(0).toUpperCase()) + '</span>' +
       '<span class="ad-name">' + esc(name) + '</span>' + B.badges(o) + time + '</div>' + stats + '</div>' +
       '<div class="price">INR<b>' + num(o.price) + '</b></div>' +
-      '<div class="ad-qty"><div class="kv">Available<em>' + num(o.available, 2, 4) + ' ' + esc(o.asset) + '</em></div>' +
+      '<div class="ad-qty"><div class="kv">' + (o.unavailable ? 'Ad amount' : 'Available') + '<em>' + num(o.available, 2, 4) + ' ' + esc(o.asset) + '</em></div>' +
       '<div class="kv">Limits<em>' + num(o.minLimit) + ' - ' + num(o.maxLimit) + ' INR</em></div></div>' +
       '<div class="pays">' + pays.map(function (p) { return '<span>' + esc(p) + '</span>'; }).join('') + '</div>' +
       '<div class="ad-act">' + btn + '</div></article>';
@@ -91,7 +94,7 @@
     var start = (state.page - 1) * PER_PAGE;
     $('list').innerHTML = list.length
       ? list.slice(start, start + PER_PAGE).map(function (o, i) {
-          return card(o, !isBlock && state.sort === 'price' && state.page === 1 && i === 0 && list.length > 1);
+          return card(o, !isBlock && state.sort === 'price' && state.page === 1 && i === 0 && list.length > 1 && !o.unavailable);
         }).join('')
       : '<div class="state">' + B.icons.empty + 'No Records Found</div>';
     var pager = '';
