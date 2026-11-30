@@ -5,6 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#000000" />
     <script>
+      // This app now only holds screens (Post Ad, profile, payment methods, support). The ad
+      // list is /p2p, so a visit that asks for no screen goes there before anything is drawn.
+      (function () {
+        if (!/^#(profile[\w-]*|support[\w-]*|post|ads|orders|deposit|withdraw)$/.test(location.hash)) {
+          var side = /[?&]side=sell\b/.test(location.search) ? '?side=sell' : '';
+          location.replace('/p2p' + side);
+        }
+      })();
       // Orders have their own page. Old #orders links go there before anything is drawn.
       (function () {
         function toOrders() { if (location.hash === '#orders') location.replace('/p2p-order-history'); }
@@ -15,6 +23,8 @@
     <title>BITCOVEX P2P | Buy &amp; Sell Crypto</title>
     <link rel="stylesheet" href="/mobile-nav.css?v=20260702m" />
     <link rel="stylesheet" href="/p2p.css?v=20261130a" />
+    <!-- The old ad list that sat behind the screens is never shown. -->
+    <style>.p2p-main-wrap > :not(#ads) { display: none !important; }</style>
   </head>
   <body class="p2p-page p2p-theme-dark has-mobile-nav" data-mobile-tab="p2p" style="visibility:hidden;">
 
@@ -24,12 +34,22 @@
     </div>
     <style>@keyframes _apl_spin{to{transform:rotate(360deg)}} body{visibility:hidden!important;} body.app-ready{visibility:visible!important;}</style>
     <script>
+      // The loader matches the site theme, so a bright page does not flash black.
+      (function () {
+        var dark = false;
+        try { dark = localStorage.getItem('bitcovex_theme_mode') === 'dark'; } catch (_) {}
+        if (dark) return;
+        var l = document.getElementById('appInitLoader');
+        l.style.setProperty('background', '#fff', 'important');
+        l.firstElementChild.style.borderColor = '#eee';
+        l.firstElementChild.style.borderTopColor = '#F68F15';
+      })();
+    </script>
+    <script>
       // Show body immediately to avoid blank screen during CSS parse
       (function() {
-        // On phones /p2p-classic only opens a screen (Post Ad, Orders, Profile) or forwards
-        // to /p2p, so the ad list behind it must never be seen: wait for p2p.js to say ready.
-        var hold = location.pathname === '/p2p-classic' && !location.search &&
-          /^(#(p2p|post|ads|orders|profile))?$/.test(location.hash) && window.matchMedia('(max-width: 768px)').matches;
+        // On phones, keep the loader until p2p.js has the requested screen ready.
+        var hold = /^#(post|ads|orders|profile)$/.test(location.hash) && window.matchMedia('(max-width: 768px)').matches;
         var shown = false;
         window.__p2pReveal = function() {
           if (shown || !document.body) return;

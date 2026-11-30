@@ -185,7 +185,8 @@ function createP2POrderController({ repos, walletService, orderTtlMs = 15 * 60 *
 
       const availableAmount = normalizeOfferAvailableAmount(offer);
       if (cryptoAmount > availableAmount) {
-        return res.status(400).json({ success: false, message: 'Insufficient ad liquidity.' });
+        const most = Math.floor(availableAmount * 10000) / 10000;
+        return res.status(400).json({ success: false, message: `Only ${most} USDT is available on this ad. Enter ${most} USDT or less.` });
       }
 
       const owner = resolveOfferOwner(offer);

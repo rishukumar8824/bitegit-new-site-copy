@@ -7298,13 +7298,16 @@ app.get('/signup', (req, res) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.sendFile(path.join(__dirname, 'public', 'bx', 'signup.html'));
 });
-// /p2p is the ad list. Posting ads, My Ads, payment methods and the profile still
-// live in the full P2P app, which is served for /p2p-classic and for old deep links
-// that carry anything besides ?side= (e.g. ?ad=, ?redirect=).
+// /p2p is the ad list. Posting ads, My Ads, payment methods and the profile live in
+// the full P2P app at /p2p-classic. Old links that carried a query go to the page
+// that does that job now, so the old ad list is never shown.
 app.get('/p2p', (req, res) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-  const needsFullApp = Object.keys(req.query).some((key) => !['side', 'v'].includes(key) && !/^utm_/.test(key));
-  res.sendFile(path.join(__dirname, 'public', ...(needsFullApp ? ['p2p.html'] : ['bx', 'p2p.html'])));
+  const query = (key) => (typeof req.query[key] === 'string' ? req.query[key].trim() : '');
+  if (query('ad')) return res.redirect(302, `/p2p-order-flow?adId=${encodeURIComponent(query('ad'))}`);
+  if (query('tab') === 'myads') return res.redirect(302, '/p2p-classic#ads');
+  if (query('redirect').startsWith('/p2p')) return res.redirect(302, `/login?redirect=${encodeURIComponent(query('redirect'))}`);
+  return res.sendFile(path.join(__dirname, 'public', 'bx', 'p2p.html'));
 });
 app.get('/p2p-classic', (req, res) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');

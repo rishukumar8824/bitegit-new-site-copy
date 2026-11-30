@@ -104,17 +104,48 @@ describe('createEscrowOrder', () => {
     expect(offer.availableAmount).toBe(90);
   });
 
-  test('refuses an order when the seller has not locked the USDT', async () => {
+  test('refuses an order the seller does not hold enough USDT for', async () => {
     await seedOffer({ availableAmount: 100, available: 100 });
     await setSellerWallet(5);
 
     await expect(
       walletService.createEscrowOrder(baseOrderInput({ assetAmount: 10 }))
-    ).rejects.toThrow('does not have enough USDT locked');
+    ).rejects.toThrow('has only 5 USDT available');
 
     const offer = await p2pOffers.findOne({ id: 'ad_1' });
     expect(offer.availableAmount).toBe(100);
     expect(await p2pOrders.countDocuments({})).toBe(0);
+    const wallet = await wallets.findOne({ userId: 'usr_seller' });
+    expect(wallet.lockedBalance).toBe(5);
+  });
+
+  test('locks what is missing from the seller available balance', async () => {
+    await seedOffer({ availableAmount: 100, available: 100 });
+    await wallets.updateOne({ userId: 'usr_seller' }, { $set: { availableBalance: 20, balance: 20, lockedBalance: 4, p2pLocked: 4 } });
+
+    await walletService.createEscrowOrder(baseOrderInput({ assetAmount: 10 }));
+
+    const wallet = await wallets.findOne({ userId: 'usr_seller' });
+    expect(wallet.availableBalance).toBe(14);
+    expect(wallet.lockedBalance).toBe(10);
+  });
+
+  test('lets a buyer take exactly what the seller holds, and no more', async () => {
+    await seedOffer({ availableAmount: 100, available: 100 });
+    await wallets.updateOne({ userId: 'usr_seller' }, { $set: { availableBalance: 30, balance: 30, lockedBalance: 0, p2pLocked: 0 } });
+
+    await expect(
+      walletService.createEscrowOrder(baseOrderInput({ assetAmount: 31 }))
+    ).rejects.toThrow('Enter 30 USDT or less');
+    await walletService.createEscrowOrder(baseOrderInput({ assetAmount: 30 }));
+    await expect(
+      walletService.createEscrowOrder(baseOrderInput({ assetAmount: 1, buyerUserId: 'usr_buyer2' }))
+    ).rejects.toThrow('has no USDT available');
+
+    const wallet = await wallets.findOne({ userId: 'usr_seller' });
+    expect(wallet.availableBalance).toBe(0);
+    expect(wallet.lockedBalance).toBe(30);
+    expect(await p2pOrders.countDocuments({})).toBe(1);
   });
 
   test('rejects when the offer does not exist', async () => {
