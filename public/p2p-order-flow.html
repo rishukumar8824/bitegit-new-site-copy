@@ -1195,6 +1195,14 @@
   </div>
   <style>@keyframes spin{to{transform:rotate(360deg)}} @keyframes _spin{to{transform:rotate(360deg)}}</style>
 
+  <!-- Order could not be loaded -->
+  <div id="orderProblem" role="alert" style="display:none;position:fixed;inset:0;z-index:160;background:#000;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;">
+    <div id="orderProblemTitle" style="font-size:18px;font-weight:700;color:#fff;"></div>
+    <div id="orderProblemText" style="font-size:14px;line-height:1.5;color:#9a9a9a;margin-top:10px;max-width:320px;"></div>
+    <button type="button" id="orderProblemRetry" onclick="retryOrderLoad()" style="margin-top:24px;width:100%;max-width:320px;height:46px;border:none;border-radius:23px;background:#f7a600;color:#000;font-size:15px;font-weight:700;cursor:pointer;">Retry</button>
+    <button type="button" onclick="returnToOrdersScreen('pending', 'inprogress')" style="margin-top:12px;width:100%;max-width:320px;height:46px;border:1px solid #333;border-radius:23px;background:transparent;color:#fff;font-size:15px;font-weight:600;cursor:pointer;">My orders</button>
+  </div>
+
   <!-- Toast -->
   <div class="toast-msg" id="toast">Copied!</div>
 
@@ -1881,6 +1889,8 @@
       clearTimeout(_bootFailSafeTimer);
     }
     _bootFailSafeTimer = setTimeout(function() {
+      // an order waits for its own loader, which ends in the order or a Retry screen
+      if (new URLSearchParams(window.location.search).get('orderId')) return;
       hideLoading();
       if (!currentOrder) {
         showScreen('screen-buy');
@@ -2488,17 +2498,71 @@
     }
   }
 
+  // An order is sent with its whole chat, so it can take a while on a slow line.
+  var ORDER_LOAD_TIMEOUT_MS = 25000;
+  var ORDER_RETRY_DELAY_MS = 2000;
+  var _orderLoads = {};
+  var _orderProblem = null;
+
+  // The page asks twice while opening (before and after sign-in); one request answers both.
+  function loadExistingOrder(orderId, forceOpenChat, requestedScreen) {
+    if (_orderLoads[orderId]) return _orderLoads[orderId];
+    var finished = function() { delete _orderLoads[orderId]; };
+    var run = _fetchExistingOrder(orderId, forceOpenChat, requestedScreen);
+    _orderLoads[orderId] = run;
+    run.then(finished, finished);
+    return run;
+  }
+
+  // Shown instead of the order when it cannot be loaded. An ad must never take its place:
+  // it reads like the order and a tap on it would start a new one.
+  function showOrderProblem(status, retrying) {
+    var box = document.getElementById('orderProblem');
+    var title = 'Couldn\u2019t load your order';
+    var text = 'Check your connection and try again. This does not cancel your order, but its timer keeps running. If you have already paid, do not pay again.';
+    if (status === 401) {
+      title = 'Please log in again';
+      text = 'Log in to open this order. If you have already paid, do not pay again.';
+    } else if (status === 403) {
+      title = 'This order is not available';
+      text = 'It can only be opened by its buyer or seller. Check which account you are using.';
+    } else if (status === 404) {
+      title = 'Order not found';
+      text = 'Check My orders. If you have already paid, do not pay again, and contact support.';
+    }
+    if (retrying) text = 'Trying again\u2026 This does not cancel your order. If you have already paid, do not pay again.';
+    document.getElementById('orderProblemTitle').textContent = title;
+    document.getElementById('orderProblemText').textContent = text;
+    var main = document.getElementById('orderProblemRetry');
+    main.textContent = status === 401 ? 'Log in' : 'Retry';
+    main.style.display = retrying ? 'none' : '';
+    box.style.display = 'flex';
+    hideLoading();
+  }
+
+  function hideOrderProblem() {
+    var box = document.getElementById('orderProblem');
+    if (box) box.style.display = 'none';
+  }
+
+  function retryOrderLoad() {
+    if (!_orderProblem) return;
+    if (_orderProblem.status === 401) { showLoginModal(true); return; }
+    loadExistingOrder(_orderProblem.orderId, _orderProblem.openChat, _orderProblem.screen);
+  }
+
   // Load existing order by ID (from pending orders list)
-  async function loadExistingOrder(orderId, forceOpenChat, requestedScreen) {
+  async function _fetchExistingOrder(orderId, forceOpenChat, requestedScreen) {
     // Show from localStorage cache instantly
     try {
       var cachedOrder = _readCachedOrderSnapshot(orderId);
       if (cachedOrder) {
         applyOrderAndShow(cachedOrder, forceOpenChat, requestedScreen);
+        hideOrderProblem();
         hideLoading();
         _warmChatMessages(orderId);
         // Verify & refresh from API in background (silent)
-        fetchJsonWithTimeout('/api/p2p/orders/' + encodeURIComponent(orderId), { credentials: 'include' }, 7000)
+        fetchJsonWithTimeout('/api/p2p/orders/' + encodeURIComponent(orderId), { credentials: 'include' }, ORDER_LOAD_TIMEOUT_MS)
           .then(function(result){
             if (!result || !result.response || !result.response.ok) return null;
             return result.payload || null;
@@ -2526,40 +2590,44 @@
       }
     } catch(e) {}
 
-    try {
-      var orderResult = await fetchJsonWithTimeout('/api/p2p/orders/' + encodeURIComponent(orderId), { credentials: 'include' }, 8000);
-      var res = orderResult.response;
-      if (!res.ok) {
-        hideLoading();
-        if (res.status === 401) {
-          showToast('Session refresh in progress. Please reopen the order once.');
-          return;
+    hideOrderProblem();
+    showLoading();
+    var status = 0;
+    for (var attempt = 1; attempt <= 2; attempt++) {
+      var result = null;
+      try {
+        result = await fetchJsonWithTimeout('/api/p2p/orders/' + encodeURIComponent(orderId), { credentials: 'include' }, ORDER_LOAD_TIMEOUT_MS);
+      } catch (_) {}
+      var res = result && result.response;
+      var data = (result && result.payload) || {};
+      var order = data.order || data;
+      // a reply cut off half way has no order in it, even when it started as OK
+      if (res && res.ok && order.id) {
+        if (_isPaidLikeStatus(order.status)) {
+          _clearPaidPending(orderId);
         }
-        showToast('Order not found');
-        showScreen('screen-buy');
-        loadAd();
+        if (Array.isArray(data.messages) && data.messages.length) {
+          order.messages = _mergeMessages(order.messages, data.messages);
+        }
+        try { localStorage.setItem('p2p_order_' + orderId, JSON.stringify(order)); } catch(e) {}
+        _cacheOrderMessagesFromOrder(order);
+        hideOrderProblem();
+        try { applyOrderAndShow(order, forceOpenChat, requestedScreen); } catch (e) { console.error(e); }
+        hideLoading();
         return;
       }
-      var data = orderResult.payload || {};
-      var order = data.order || data;
-      if (_isPaidLikeStatus(order.status)) {
-        _clearPaidPending(orderId);
-      }
-      if (Array.isArray(data.messages) && data.messages.length) {
-        order.messages = _mergeMessages(order.messages, data.messages);
-      }
-      try { localStorage.setItem('p2p_order_' + orderId, JSON.stringify(order)); } catch(e) {}
-      _cacheOrderMessagesFromOrder(order);
-      applyOrderAndShow(order, forceOpenChat, requestedScreen);
-      hideLoading();
-    } catch(e) {
-      hideLoading();
-      if (!currentOrder) {
-        showToast('Error loading order');
-        showScreen('screen-buy');
-        loadAd();
+      // loaded some other way while this request was out
+      if (currentOrder && currentOrder.id === orderId) { hideOrderProblem(); hideLoading(); return; }
+      status = res ? res.status : 0;
+      // "log in" and "not found" will not change by asking again
+      if (status >= 400 && status < 500) break;
+      if (attempt < 2) {
+        showOrderProblem(status, true);
+        await new Promise(function(resolve) { setTimeout(resolve, ORDER_RETRY_DELAY_MS); });
       }
     }
+    _orderProblem = { orderId: orderId, status: status, openChat: forceOpenChat, screen: requestedScreen };
+    showOrderProblem(status, false);
   }
 
   function buildReasonList() {
