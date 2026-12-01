@@ -35,6 +35,7 @@
     '.bcx-art img{position:absolute;display:block;max-width:none;pointer-events:none;-webkit-user-drag:none}' +
     '.bcx-art .bcx-bg{left:0;top:0;width:302px;height:201.333px}.bcx-art .bcx-piece{width:84px;height:84px}' +
     '.bcx-brand{position:absolute;left:0;top:22px;width:100%;text-align:center;color:rgba(255,255,255,.95);font:700 17px/20px Inter,Roboto,-apple-system,sans-serif;letter-spacing:.04em;text-shadow:0 1.5px 6px rgba(0,0,0,.7)}' +
+    '.bcx-brand span{color:#ffd21f}.bcx-brand.low{top:172px}' +
     '.bcx-note{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 20px;text-align:center;color:#c9ced8;font-size:13px;line-height:19px}' +
     '.bcx-spin{width:26px;height:26px;border-radius:50%;border:2.5px solid rgba(255,255,255,.2);border-top-color:#ff9d2e;animation:bcx-turn .8s linear infinite}@keyframes bcx-turn{to{transform:rotate(360deg)}}' +
     '.bcx-shine{position:absolute;top:0;left:0;width:150px;height:100%;opacity:0;pointer-events:none;background:linear-gradient(117deg,transparent 20%,rgba(255,255,255,.85) 50%,transparent 80%)}' +
@@ -187,7 +188,9 @@
           return setState('error');
         }
         puzzle = data; dragged = 0; trail = [];
-        art.innerHTML = '<img class="bcx-bg" alt="Puzzle picture" draggable="false"><div class="bcx-brand">BITCOVEX</div><img class="bcx-piece" alt="" draggable="false"><i class="bcx-shine"></i><div class="bcx-answer"></div>';
+        // the name sits along the top or the foot of the picture, clear of where the gap can be
+        var low = Math.random() < 0.5 ? ' low' : '';
+        art.innerHTML = '<img class="bcx-bg" alt="Puzzle picture" draggable="false"><div class="bcx-brand' + low + '">B<span>I</span>TCOVEX</div><img class="bcx-piece" alt="" draggable="false"><i class="bcx-shine"></i><div class="bcx-answer"></div>';
         art.querySelector('.bcx-bg').src = data.background;
         var piece = art.querySelector('.bcx-piece');
         piece.src = data.piece;
