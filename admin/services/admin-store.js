@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const { decryptText, decryptMediaToDataUrl } = require('../../lib/crypto-utils');
+const { orderChatCacheFor } = require('../../lib/order-chat-cache');
 
 const ADMIN_ROLES = ['SUPER_ADMIN', 'FINANCE_ADMIN', 'SUPPORT_ADMIN', 'COMPLIANCE_ADMIN'];
 const USER_STATUSES = ['ACTIVE', 'FROZEN', 'BANNED'];
@@ -2083,8 +2084,9 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       query.status = statusParam;
     }
 
+    // the dashboard shows chats only for disputes, and asks for these lists every half minute
     const rows = await p2pOrders
-      .find(query)
+      .find(query, statusParam === 'DISPUTED' ? {} : { projection: { messages: 0 } })
       .sort({ updatedAt: -1 })
       .skip(skip)
       .limit(limit)
@@ -2107,12 +2109,12 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
   async function listP2PDisputes(params = {}) {
     const { page, limit, skip } = parsePagination(params);
     const query = { status: { $in: ['DISPUTED', 'RESOLVED'] } };
-    const rows = await p2pOrders
-      .find(query)
-      .sort({ updatedAt: -1 })
-      .skip(skip)
-      .limit(limit)
-      .toArray();
+    const rows = await orderChatCacheFor(p2pOrders).find([
+      { $match: query },
+      { $sort: { updatedAt: -1 } },
+      { $skip: skip },
+      { $limit: limit }
+    ]);
     const total = await p2pOrders.countDocuments(query);
     return {
       page,

@@ -492,6 +492,23 @@ applySecurityHardening(app);
 // A restart waits for requests that are writing (see registerShutdownHandlers).
 const activeWork = createActiveWork();
 app.use(activeWork.middleware);
+
+// The P2P ad list is served from memory (see readOfferBook). A change to an ad, or anything an admin or
+// merchant does, drops the held list so it shows at once; orders and wallet moves only read it again.
+app.use((req, res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  const target = String(req.originalUrl || '').split('?')[0];
+  const editsAds = /^\/api(\/v1)?\/(p2p\/(offers|ads|payment-methods)|admin|merchant)(\/|$)/.test(target);
+  const movesFunds = /^\/api(\/v1)?\/(p2p\/orders(\/[^/]+\/(cancel|release))?\/?$|wallet|withdrawals|deposits)/.test(target);
+  if (editsAds || movesFunds) {
+    res.on('finish', () => {
+      if (res.statusCode >= 400) return;
+      if (editsAds) offerBooks.clear();
+      warmOfferBooks();
+    });
+  }
+  return next();
+});
 // Registered before the sign-in routes so it can guard them.
 registerSliderCaptcha(app);
 
@@ -2591,8 +2608,8 @@ app.get('/api/p2p/kyc/status', requiresP2PUser, async (req, res) => {
         const meta = await repos.getP2PKycAddressMeta(userId);
         address = { status: meta.status, reason: meta.reason || null };
       }
-      const request = repos && typeof repos.getP2PKycRequestByUserId === 'function'
-        ? await repos.getP2PKycRequestByUserId(userId)
+      const request = repos && typeof repos.getP2PKycIdentity === 'function'
+        ? await repos.getP2PKycIdentity(userId)
         : null;
       if (request && request.docType) {
         identity = {
@@ -4198,9 +4215,52 @@ function fitAdToCapacity(offer, capacity) {
   };
 }
 
-// The public ad book is worked out from every seller's wallet and orders, so visitors share one
-// answer for a few seconds. Orders are still checked against live balances when they are placed.
-const offerListingCache = createShortCache({ ttlMs: 12000 });
+// The public ad book is worked out from every seller's wallet and orders, which takes the database a
+// while. One copy is kept per side and coin: served at once, read again behind, never older than about
+// a minute and a half. Orders are still checked against live balances when they are placed.
+const offerBooks = createShortCache({ ttlMs: 12000, staleMs: 80000 });
+
+function offerBookQuery(side, asset) {
+  // Step-1 secure listing: only production escrow-backed active ads.
+  return {
+    side,
+    asset,
+    activeOnly: true,
+    merchantDepositLocked: true,
+    availableOnly: true,
+    excludeDemo: true,
+    escrowBackedOnly: true,
+    merchantOwnedOnly: true
+  };
+}
+
+async function readOfferBook(side, asset) {
+  const all = await repos.listOffers(offerBookQuery(side, asset));
+  const [capacity, stats, funded] = await Promise.all([
+    walletService.sellAdCapacity(all),
+    // If either of these fails the cards fall back to the ad's own numbers.
+    repos.getMerchantOrderStats(all.map((offer) => offer.createdByUserId)).catch((error) => {
+      console.error('[p2p-offers] merchant order stats failed:', error.message);
+      return new Map();
+    }),
+    walletService.fundedSellAds(all).catch((error) => {
+      console.error('[p2p-offers] escrow check failed:', error.message);
+      return new Set();
+    })
+  ]);
+  // an ad its seller cannot fill stays listed, marked so that buyers are not sent into it
+  const fillable = all.map((offer) => fitAdToCapacity(offer, capacity) || { ...offer, unavailable: true });
+  return { all, fillable, stats, funded };
+}
+
+// Keeps the two lists everybody opens ready before they are asked for.
+function warmOfferBooks() {
+  if (!repos || !walletService) return;
+  ['buy', 'sell'].forEach((side) => {
+    offerBooks.refresh(`${side}|USDT`, () => readOfferBook(side, 'USDT'))
+      .catch((error) => console.error('[p2p-offers] warm-up failed:', error.message));
+  });
+}
 
 app.get('/api/p2p/offers', async (req, res) => {
   const side = String(req.query.side || 'buy').toLowerCase();
@@ -4214,27 +4274,12 @@ app.get('/api/p2p/offers', async (req, res) => {
   const normalizedSide = side === 'sell' ? 'sell' : 'buy';
 
   try {
-    // Step-1 secure listing: only production escrow-backed active ads.
-    const listingQuery = {
-      side: normalizedSide,
-      asset,
-      activeOnly: true,
-      merchantDepositLocked: true,
-      availableOnly: true,
-      excludeDemo: true,
-      escrowBackedOnly: true,
-      merchantOwnedOnly: true
-    };
-    const listing = await offerListingCache.get(`ads|${normalizedSide}|${asset}`, async () => {
-      const all = await repos.listOffers(listingQuery);
-      const capacity = await walletService.sellAdCapacity(all);
-      // an ad its seller cannot fill stays listed, marked so that buyers are not sent into it
-      return { all, fillable: all.map((offer) => fitAdToCapacity(offer, capacity) || { ...offer, unavailable: true }) };
-    }).catch(async (error) => {
-      console.error('[p2p-offers] seller balance check failed:', error.message);
-      const all = await repos.listOffers(listingQuery);
-      return { all, fillable: all };
-    });
+    const book = await offerBooks.get(`${normalizedSide}|${asset}`, () => readOfferBook(normalizedSide, asset))
+      .catch(async (error) => {
+        console.error('[p2p-offers] seller balance check failed:', error.message);
+        const all = await repos.listOffers(offerBookQuery(normalizedSide, asset));
+        return { all, fillable: all, stats: new Map(), funded: new Set() };
+      });
     const merchantBadgeLookup = buildApprovedMerchantBadgeLookup();
 
     // Get blocked user IDs for the logged-in user (if authenticated)
@@ -4252,8 +4297,7 @@ app.get('/api/p2p/offers', async (req, res) => {
     } catch (_) { /* non-fatal — skip filter if session check fails */ }
 
     const notBlocked = (offer) => !blockedSet.has(String(offer.createdByUserId || ''));
-    const unblocked = listing.all.filter(notBlocked);
-    const fillable = listing.fillable.filter(notBlocked);
+    const fillable = book.fillable.filter(notBlocked);
 
     const filtered = fillable
       .filter((offer) => {
@@ -4280,21 +4324,8 @@ app.get('/api/p2p/offers', async (req, res) => {
     const totalCount = filtered.length;
     const paginated = filtered.slice(pageOffset, pageOffset + pageSize);
 
-    // One query for the whole page of cards, to keep the list quick. If it fails
-    // the cards fall back to the ad's own numbers.
-    let merchantStats = new Map();
-    let fundedAds = new Set();
-    // judged on the ads as stored, not as cut down for display
-    const shown = new Set(paginated.map((offer) => offer.id));
-    const pageKey = [...shown].sort().join(',');
-    await Promise.all([
-      offerListingCache.get(`stats|${pageKey}`, () => repos.getMerchantOrderStats(paginated.map((offer) => offer.createdByUserId)))
-        .then((stats) => { merchantStats = stats; })
-        .catch((error) => console.error('[p2p-offers] merchant order stats failed:', error.message)),
-      offerListingCache.get(`funded|${pageKey}`, () => walletService.fundedSellAds(unblocked.filter((offer) => shown.has(offer.id))))
-        .then((funded) => { fundedAds = funded; })
-        .catch((error) => console.error('[p2p-offers] escrow check failed:', error.message))
-    ]);
+    const merchantStats = book.stats;
+    const fundedAds = book.funded;
     const enriched = paginated.map((offer) => {
       const userId = String(offer.createdByUserId || '').trim();
       const advertiserName = String(offer.advertiser || '').trim();
@@ -5567,7 +5598,8 @@ app.get('/api/admin/users/:userId/merchant-badge', requiresAdminSession, async (
     const cred = await cols.p2pCredentials.findOne({ $or: [{ userId: targetUserId }, { id: targetUserId }] });
     if (cred) securityDeposit = Number(cred?.merchant?.depositLocked || 0) || 0;
     // Order stats
-    const orders = await cols.p2pOrders.find({ $or: [{ sellerUserId: targetUserId }, { buyerUserId: targetUserId }] }).toArray();
+    const orders = await cols.p2pOrders.find({ $or: [{ sellerUserId: targetUserId }, { buyerUserId: targetUserId }] },
+      { projection: { _id: 0, status: 1 } }).toArray();
     totalOrders = orders.length;
     completedOrders = orders.filter(o => ['RELEASED', 'COMPLETED'].includes(String(o.status || '').toUpperCase())).length;
     completionRate = totalOrders > 0 ? Math.round((completedOrders / totalOrders) * 100) : 0;
@@ -5744,7 +5776,7 @@ app.post('/api/p2p/orders/:orderId/join', requiresP2PUser, async (req, res) => {
 
 app.get('/api/p2p/orders/:orderId', requiresP2PUser, async (req, res) => {
   try {
-    const order = await repos.getP2POrderById(req.params.orderId);
+    const order = await repos.getP2POrderForView(req.params.orderId);
 
     if (!order) {
       return res.status(404).json({ message: 'Order not found.' });
@@ -5921,7 +5953,7 @@ app.post('/api/p2p/orders/:orderId/cancel-appeal', requiresP2PUser, async (req, 
 
 app.post('/api/p2p/orders/:orderId/rate', requiresP2PUser, async (req, res) => {
   try {
-    const order = await repos.getP2POrderById(req.params.orderId);
+    const order = await repos.getP2POrderSummary(req.params.orderId);
     if (!order) return res.status(404).json({ message: 'Order not found.' });
     if (!isParticipant(order, req.p2pUser.id, req.p2pUser)) {
       return res.status(403).json({ message: 'Only participants can rate this order.' });
@@ -6094,7 +6126,7 @@ app.post('/api/p2p/orders/:orderId/status', requiresP2PUser, async (req, res) =>
 
 app.get('/api/p2p/orders/:orderId/messages', requiresP2PUser, async (req, res) => {
   try {
-    const order = await repos.getP2POrderById(req.params.orderId);
+    const order = await repos.getP2POrderForView(req.params.orderId);
 
     if (!order) {
       return res.status(404).json({ message: 'Order not found.' });
@@ -6185,7 +6217,7 @@ app.post('/api/p2p/orders/:orderId/messages', requiresP2PUser, async (req, res) 
 
 app.get('/api/p2p/orders/:orderId/stream', requiresP2PUser, async (req, res) => {
   try {
-    const order = await repos.getP2POrderById(req.params.orderId);
+    const order = await repos.getP2POrderSummary(req.params.orderId);
 
     if (!order) {
       return res.status(404).json({ message: 'Order not found.' });
@@ -7849,6 +7881,9 @@ async function boot() {
     }, 30 * 1000);
     // Run once immediately on boot
     activeWork.track(walletService.expireOrders()).catch(() => {});
+
+    setInterval(warmOfferBooks, 30 * 1000);
+    warmOfferBooks();
 
     authMiddleware = createAuthMiddleware({
       verifyAccessToken: tokenService.verifyAccessToken,
