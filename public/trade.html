@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
+<meta charset="UTF-8"><script src="/theme-light.js?v=20261130c" data-cfasync="false"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>BTC/USDT — Bitcovex</title>
 <style>
@@ -262,7 +262,7 @@ body{padding-bottom:64px}
 
 <!-- HEADER -->
 <header class="hdr">
-  <div class="hdr-logo" onclick="location.href='/'" style="cursor:pointer"><img src="/images/bitcovex-logo.png" alt="Bitcovex"></div>
+  <div class="hdr-logo" onclick="location.href='/'" style="cursor:pointer"><img src="/images/bitcovex-logo.png?v=20261128" alt="Bitcovex"></div>
   <div class="hdr-spacer"></div>
   <div style="display:flex;align-items:center;gap:8px;" data-nav-right-box="true">
     <button class="hdr-search">
@@ -789,16 +789,19 @@ function initTV(iv){
   const w=_tvW,h=_tvH;
   c.style.width=w+'px';
   c.style.height=h+'px';
+  // the chart draws itself, so it is told which theme is on
+  const LT=!!window.CVXTheme&&window.CVXTheme.get()==='light';
+  const BG=LT?'#ffffff':'#000000', GRID=LT?'rgba(0,0,0,0.04)':'rgba(255,255,255,0.004)';
   tvWidget=new TradingView.widget({
     width:w,
     height:h,
     symbol:'BINANCE:'+SYM,
     interval:currentIv,
     timezone:'Etc/UTC',
-    theme:'dark',
+    theme:LT?'light':'dark',
     style:'1',
     locale:'en',
-    toolbar_bg:'#000',
+    toolbar_bg:BG,
     enable_publishing:false,
     hide_top_toolbar:false,
     hide_side_toolbar:true,
@@ -810,20 +813,20 @@ function initTV(iv){
       'volume.volume.transparency':100,
       'volume.volume ma.transparency':100,
     },
-    loading_screen:{ backgroundColor:'#000000', foregroundColor:'#000000' },
+    loading_screen:{ backgroundColor:BG, foregroundColor:BG },
     overrides:{
-      'paneProperties.background':'#000000',
+      'paneProperties.background':BG,
       'paneProperties.backgroundType':'solid',
-      'paneProperties.backgroundGradientStartColor':'#000000',
-      'paneProperties.backgroundGradientEndColor':'#000000',
-      'paneProperties.vertGridProperties.color':'rgba(255,255,255,0.004)',
+      'paneProperties.backgroundGradientStartColor':BG,
+      'paneProperties.backgroundGradientEndColor':BG,
+      'paneProperties.vertGridProperties.color':GRID,
       'paneProperties.vertGridProperties.style':0,
-      'paneProperties.horzGridProperties.color':'rgba(255,255,255,0.004)',
+      'paneProperties.horzGridProperties.color':GRID,
       'paneProperties.horzGridProperties.style':0,
       'scalesProperties.textColor':'#848e9c',
-      'scalesProperties.lineColor':'rgba(255,255,255,0.04)',
-      'scalesProperties.backgroundColor':'#000000',
-      'gridProperties.color':'rgba(255,255,255,0.004)',
+      'scalesProperties.lineColor':LT?'rgba(0,0,0,0.08)':'rgba(255,255,255,0.04)',
+      'scalesProperties.backgroundColor':BG,
+      'gridProperties.color':GRID,
       'mainSeriesProperties.style':1,
       'mainSeriesProperties.priceLineColor':'rgba(132,142,156,0.5)',
       'mainSeriesProperties.candleStyle.upColor':'#00e676',
@@ -1124,6 +1127,6 @@ document.addEventListener('DOMContentLoaded',()=>{
 
 <!-- Load TradingView AFTER body so #tv_chart_container exists -->
 <script src="https://s3.tradingview.com/tv.js" async onload="initTV('5')"></script>
-<script src="/js/app.js?v=20260820a" defer></script>
+<script src="/js/app.js?v=20261202a" defer></script>
 </body>
 </html>

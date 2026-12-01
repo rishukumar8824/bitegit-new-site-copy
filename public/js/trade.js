@@ -1,5 +1,5 @@
-// Live trade chart — embeds the real TradingView Advanced Chart widget
-// (same as Bitbase used). Pulls real BTC/USDT data straight from TradingView
+// Live trade chart — embeds the real TradingView Advanced Chart widget.
+// Pulls real BTC/USDT data straight from TradingView
 // in the browser, so it works regardless of the backend price feed.
 (function () {
   function symbolFromPage() {

@@ -72,12 +72,12 @@ h1{margin:6px 0 0;text-align:center;font-size:22px;line-height:1.25;font-weight:
   <div class="card" id="card">
     <!-- HUB -->
     <section class="card-body" id="s-hub">
-      <h1>Verify to Unlock Access</h1>
-      <p class="sub">Complete each verification to unlock all features such as P2P trading and payment methods.</p>
-      <div id="loginBanner" class="banner hidden">Please <a href="/auth?next=/kyc">log in</a> to verify your identity.</div>
-      <div class="hubrow" id="rowId"><div class="tt"><b>Identity</b><span>Personal details and ID document</span></div><span class="st" id="stId">Not Verified</span></div>
+      <h1 id="hubTitle">Verify to Unlock Access</h1>
+      <p class="sub" id="hubSub">Complete each verification to unlock all features such as P2P trading and payment methods.</p>
+      <div id="loginBanner" class="banner hidden">Please <a href="/login?redirect=/kyc">log in</a> to verify your identity.</div>
+      <div class="hubrow off" id="rowId"><div class="tt"><b>Identity</b><span>Personal details and ID document</span></div><span class="st" id="stId">Checking…</span></div>
       <div class="why hidden" id="whyId"></div>
-      <div class="hubrow" id="rowAd"><div class="tt"><b>Residency Address</b><span>Proof of address</span></div><span class="st" id="stAd">Not Verified</span></div>
+      <div class="hubrow off hidden" id="rowAd"><div class="tt"><b>Residency Address</b><span>Proof of address</span></div><span class="st" id="stAd">Checking…</span></div>
       <div class="why hidden" id="whyAd"></div>
     </section>
 
@@ -106,9 +106,9 @@ h1{margin:6px 0 0;text-align:center;font-size:22px;line-height:1.25;font-weight:
       <h1>Upload your document</h1>
       <p class="sub">Ensure all details on the photo is visible and easy to read</p>
       <div class="lab">Document type</div><button type="button" class="sel" id="selDoc"></button>
-      <div class="up" id="upFront"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 18a4 4 0 010-8 5 5 0 019.6-1A4.5 4.5 0 0117 18M12 12v7M9 15l3-3 3 3"/></svg><div class="nm" id="nmFront">Front side <i>*</i></div><div class="hint" id="hFront">Choose from your device</div><span class="file" id="bFront">Choose file</span><img class="prev" id="pFront" alt=""><div class="errtxt hidden" id="eFront">Required</div><input type="file" id="iFront" accept="image/*" class="hidden"></div>
-      <div class="up" id="upBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 18a4 4 0 010-8 5 5 0 019.6-1A4.5 4.5 0 0117 18M12 12v7M9 15l3-3 3 3"/></svg><div class="nm">Back side <i>*</i></div><div class="hint" id="hBack">Choose from your device</div><span class="file" id="bBack">Choose file</span><img class="prev" id="pBack" alt=""><div class="errtxt hidden" id="eBack">Required</div><input type="file" id="iBack" accept="image/*" class="hidden"></div>
-      <div class="fmt">JPG, PNG, HEIC or WEBP (max 50 MB)</div>
+      <div class="up" id="upFront"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 18a4 4 0 010-8 5 5 0 019.6-1A4.5 4.5 0 0117 18M12 12v7M9 15l3-3 3 3"/></svg><div class="nm" id="nmFront">Front side <i>*</i></div><div class="hint" id="hFront">Choose from your device</div><span class="file" id="bFront">Choose file</span><img class="prev" id="pFront" alt=""><div class="errtxt hidden" id="eFront">Required</div><input type="file" id="iFront" accept="image/jpeg,image/png,image/webp" class="hidden"></div>
+      <div class="up" id="upBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 18a4 4 0 010-8 5 5 0 019.6-1A4.5 4.5 0 0117 18M12 12v7M9 15l3-3 3 3"/></svg><div class="nm">Back side <i>*</i></div><div class="hint" id="hBack">Choose from your device</div><span class="file" id="bBack">Choose file</span><img class="prev" id="pBack" alt=""><div class="errtxt hidden" id="eBack">Required</div><input type="file" id="iBack" accept="image/jpeg,image/png,image/webp" class="hidden"></div>
+      <div class="fmt">JPG, PNG or WEBP (max 50 MB). Large photos are made smaller automatically.</div>
       <div class="req"><i>*</i> Required fields</div>
       <div class="errtxt hidden" id="eSubmit" style="margin-top:10px"></div>
     </section>
@@ -117,8 +117,8 @@ h1{margin:6px 0 0;text-align:center;font-size:22px;line-height:1.25;font-weight:
     <section class="card-body hidden" id="s-ad">
       <h1>Proof of residency address</h1>
       <p class="sub">Upload a utility bill, bank statement or government letter showing your name and address, issued in the last 3 months.</p>
-      <div class="up" id="upAd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 18a4 4 0 010-8 5 5 0 019.6-1A4.5 4.5 0 0117 18M12 12v7M9 15l3-3 3 3"/></svg><div class="nm">Proof of address <i>*</i></div><div class="hint">Choose from your device</div><span class="file">Choose file</span><img class="prev" id="pAd" alt=""><div class="errtxt hidden" id="eAd">Required</div><input type="file" id="iAd" accept="image/*" class="hidden"></div>
-      <div class="fmt">JPG, PNG, HEIC or WEBP (max 50 MB)</div>
+      <div class="up" id="upAd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 18a4 4 0 010-8 5 5 0 019.6-1A4.5 4.5 0 0117 18M12 12v7M9 15l3-3 3 3"/></svg><div class="nm">Proof of address <i>*</i></div><div class="hint">Choose from your device</div><span class="file">Choose file</span><img class="prev" id="pAd" alt=""><div class="errtxt hidden" id="eAd">Required</div><input type="file" id="iAd" accept="image/jpeg,image/png,image/webp" class="hidden"></div>
+      <div class="fmt">JPG, PNG or WEBP (max 50 MB). Large photos are made smaller automatically.</div>
       <div class="req"><i>*</i> Required fields</div>
       <div class="errtxt hidden" id="eAdSubmit" style="margin-top:10px"></div>
     </section>
@@ -159,7 +159,9 @@ h1{margin:6px 0 0;text-align:center;font-size:22px;line-height:1.25;font-weight:
   function token(){ try{return localStorage.getItem('bitcovex_token')||'';}catch(e){return '';} }
   function api(path,opts){
     opts=opts||{}; var h={'Content-Type':'application/json'}; var t=token(); if(t) h['Authorization']='Bearer '+t;
-    return fetch(path,{method:opts.method||'GET',credentials:'include',headers:h,body:opts.body?JSON.stringify(opts.body):undefined})
+    var stop=opts.timeout&&window.AbortController?new AbortController():null, timer=stop?setTimeout(function(){ stop.abort(); },opts.timeout):0;
+    return fetch(path,{method:opts.method||'GET',credentials:'include',headers:h,body:opts.body?JSON.stringify(opts.body):undefined,signal:stop?stop.signal:undefined})
+      .finally(function(){ clearTimeout(timer); })
       .then(function(r){ return r.json().catch(function(){return {};}).then(function(d){ return {ok:r.ok,status:r.status,d:d}; }); });
   }
 
@@ -171,7 +173,7 @@ h1{margin:6px 0 0;text-align:center;font-size:22px;line-height:1.25;font-weight:
     $('stepWord').classList.toggle('hidden',!stepped); $('stepChip').classList.toggle('hidden',!stepped);
     $('stepN').textContent = p==='1'?'1':'2';
     $('backBtn').classList.toggle('hidden', p==='hub'||p==='done');
-    var b=$('mainBtn'); b.classList.toggle('hidden',p==='hub'||p==='done'||p==='country'); b.disabled=false;
+    var b=$('mainBtn'); b.classList.toggle('hidden',p==='hub'||p==='done'||p==='country'); b.disabled=reading>0&&(p==='3'||p==='ad');
     b.textContent = p==='3'?(!D.front?'Upload Front side':(needBack()&&!D.back?'Upload Back side':'Submit')):(p==='ad'?'Submit':'Continue');
     if(p==='2') b.disabled=!D.doc;
     if(p==='3'){ $('upBack').classList.toggle('hidden',!needBack()); paintDoc(); }
@@ -196,18 +198,30 @@ h1{margin:6px 0 0;text-align:center;font-size:22px;line-height:1.25;font-weight:
     $('whyAd').classList.toggle('hidden',!(S.ad==='rejected'&&S.adWhy)); $('whyAd').textContent='Reason: '+S.adWhy;
     $('loginBanner').classList.toggle('hidden',S.loggedIn);
     S._idOpen=idOpen; S._adOpen=adOpen;
+    var verified=S.loggedIn&&S.id==='VERIFIED';
+    $('rowId').classList.toggle('hidden',!S.loggedIn);
+    $('rowAd').classList.toggle('hidden',!S.loggedIn||(verified&&(S.ad==='none'||!S.ad)));
+    $('hubTitle').textContent=verified?'Identity Verified':'Verify to Unlock Access';
+    $('hubSub').textContent=verified?'Your account is verified. P2P trading and payment methods are unlocked.'
+      :'Complete each verification to unlock all features such as P2P trading and payment methods.';
+  }
+  function statusFailed(){
+    $('stId').textContent='Could not load'; $('stId').className='st bad';
+    $('hubSub').textContent='We could not check your verification status. Reload the page to try again.';
+    S._idOpen=false; S._adOpen=false;
   }
   function refresh(){
     return api('/api/p2p/kyc/status').then(function(r){
       if(r.status===401){ S.loggedIn=false; paintHub(); return; }
       S.loggedIn=true;
+      if(!r.ok){ statusFailed(); return; }
       if(r.ok){
         var k=r.d.kyc||{}; S.id=String(k.status||'NOT_SUBMITTED').toUpperCase()||'NOT_SUBMITTED'; S.idWhy=k.rejectionReason||'';
         var a=r.d.address||{}; S.ad=a.status||'none'; S.adWhy=a.reason||'';
       }
       paintHub();
       if(S.id==='PENDING_REVIEW'||S.ad==='pending') setTimeout(function(){ if(page==='hub') refresh(); },15000);
-    }).catch(function(){ paintHub(); });
+    }).catch(function(){ statusFailed(); });
   }
 
   /* docs list */
@@ -232,37 +246,77 @@ h1{margin:6px 0 0;text-align:center;font-size:22px;line-height:1.25;font-weight:
   function saveStep1(){ D.first=$('fFirst').value; D.middle=$('fMiddle').value; D.last=$('fLast').value; D.dob=$('fDob').value; }
   function fillStep1(){ $('fFirst').value=D.first; $('fMiddle').value=D.middle; $('fLast').value=D.last; $('fDob').value=D.dob; paintSel($('selNat'),D.nat,cname(D.nat)); $('fDob').max=new Date().toISOString().slice(0,10); }
 
-  /* photo handling: downscale to <=1600px JPEG */
+  /* photo handling: every upload is redrawn as a JPEG small enough to send quickly */
+  var MAX_FILE_MB=50, TARGET_CHARS=900000, reading=0;
+  function sizeText(bytes){ return bytes>=1048576?(bytes/1048576).toFixed(1)+' MB':Math.max(1,Math.round(bytes/1024))+' KB'; }
   function readPhoto(file){
     return new Promise(function(res,rej){
-      var fr=new FileReader(); fr.onerror=rej;
-      fr.onload=function(){
-        var img=new Image(); img.onerror=function(){ res({dataUrl:fr.result,preview:fr.result}); };
-        img.onload=function(){
-          var s=Math.min(1,1600/Math.max(img.width,img.height)), w=Math.round(img.width*s), h=Math.round(img.height*s);
-          var cv=document.createElement('canvas'); cv.width=w; cv.height=h; cv.getContext('2d').drawImage(img,0,0,w,h);
-          var u=cv.toDataURL('image/jpeg',0.85); res({dataUrl:u,preview:u});
-        };
-        img.src=fr.result;
+      if(file.size>MAX_FILE_MB*1048576) return rej(new Error('This file is larger than '+MAX_FILE_MB+' MB. Choose a smaller photo.'));
+      var url=URL.createObjectURL(file), img=new Image();
+      var fail=function(){ URL.revokeObjectURL(url); rej(new Error('This photo could not be opened. Choose a JPG or PNG picture, or take a screenshot of it.')); };
+      img.onerror=fail;
+      img.onload=function(){
+        try{
+          var edge=1600, quality=0.85, out='';
+          for(var i=0;i<8;i++){
+            var s=Math.min(1,edge/Math.max(img.width,img.height)), w=Math.max(1,Math.round(img.width*s)), h=Math.max(1,Math.round(img.height*s));
+            var cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+            var g=cv.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,w,h); g.drawImage(img,0,0,w,h);
+            out=cv.toDataURL('image/jpeg',quality);
+            if(out.length<=TARGET_CHARS) break;
+            if(quality>0.65) quality-=0.1; else edge=Math.round(edge*0.82);
+          }
+          if(out.indexOf('data:image/jpeg;base64,')!==0) return fail();
+          URL.revokeObjectURL(url);
+          res({dataUrl:out,bytes:Math.round((out.length-23)*0.75)});
+        }catch(e){ fail(); }
       };
-      fr.readAsDataURL(file);
+      img.src=url;
     });
   }
   function wireUpload(boxId,inputId,prevId,key,hintId,errId){
-    var box=$(boxId), inp=$(inputId);
+    var box=$(boxId), inp=$(inputId), hint=hintId?$(hintId):box.querySelector('.hint'), err=$(errId), missing=err.textContent;
     box.addEventListener('click',function(e){ if(e.target===inp) return; inp.click(); });
     inp.addEventListener('change',function(){
       var f=inp.files&&inp.files[0]; if(!f) return;
-      readPhoto(f).then(function(p){ D[key]=p.dataUrl; var im=$(prevId); im.src=p.preview; im.style.display='block'; if(hintId) $(hintId).textContent=f.name; $(errId).classList.add('hidden'); if(page==='3') show('3'); });
+      var im=$(prevId); reading++; D[key]=null; im.style.display='none'; err.classList.add('hidden'); hint.textContent='Preparing photo…';
+      readPhoto(f).then(function(p){
+        D[key]=p.dataUrl; im.src=p.dataUrl; im.style.display='block'; err.textContent=missing;
+        hint.textContent=f.name+' · '+sizeText(f.size)+' → '+sizeText(p.bytes);
+      }).catch(function(e){ hint.textContent='Choose from your device'; err.textContent=e.message; err.classList.remove('hidden'); })
+      .then(function(){ reading--; inp.value=''; if(page==='3') show('3'); });
     });
   }
   wireUpload('upFront','iFront','pFront','front','hFront','eFront');
   wireUpload('upBack','iBack','pBack','back','hBack','eBack');
   wireUpload('upAd','iAd','pAd','addr',null,'eAd');
 
+  /* sending: a restart or a weak network is retried before the user is told it failed */
+  function sendDocs(path,body,onWait){
+    var tries=0;
+    function attempt(){
+      tries++;
+      return api(path,{method:'POST',body:body,timeout:90000}).catch(function(){ return {ok:false,status:0,d:{}}; }).then(function(r){
+        if([0,502,503,504].indexOf(r.status)>=0 && tries<4){
+          onWait(); return new Promise(function(go){ setTimeout(go,tries*4000); }).then(attempt);
+        }
+        // an earlier attempt reached the server although its answer was lost
+        if(tries>1 && r.status===409 && /already under review/i.test(r.d.message||'')) r.ok=true;
+        return r;
+      });
+    }
+    return attempt();
+  }
+  function whyFailed(r){
+    if(r.status===401) return 'Please log in to continue.';
+    if(r.status===0) return 'Network error. Check your connection and try again.';
+    if(r.status===413) return 'The photos are too large to send. Choose them again.';
+    return r.d.message||('Submission failed (error '+r.status+'). Please try again.');
+  }
+
   /* main button */
   $('mainBtn').addEventListener('click',function(){
-    if(busy) return;
+    if(busy||(reading>0&&(page==='3'||page==='ad'))) return;
     if(page==='1'){
       saveStep1(); var bad=false;
       [['first','eFirst'],['last','eLast'],['dob','eDob']].forEach(function(p){ var miss=!D[p[0]].trim(); $(p[1]).classList.toggle('hidden',!miss); if(miss) bad=true; });
@@ -274,18 +328,20 @@ h1{margin:6px 0 0;text-align:center;font-size:22px;line-height:1.25;font-weight:
       var miss=false; if(!D.front){ $('eFront').classList.remove('hidden'); miss=true; } if(needBack()&&!D.back){ $('eBack').classList.remove('hidden'); miss=true; }
       if(miss) return;
       busy=true; $('mainBtn').disabled=true; $('mainBtn').textContent='Please wait…'; $('eSubmit').classList.add('hidden');
-      api('/api/p2p/kyc/identity',{method:'POST',body:{firstName:D.first.trim(),middleName:D.middle.trim()||undefined,lastName:D.last.trim(),nationality:D.nat,dateOfBirth:D.dob,docType:D.doc,issuingCountry:D.iss,frontImage:D.front,backImage:needBack()?D.back:undefined}})
+      sendDocs('/api/p2p/kyc/identity',{firstName:D.first.trim(),middleName:D.middle.trim()||undefined,lastName:D.last.trim(),nationality:D.nat,dateOfBirth:D.dob,docType:D.doc,issuingCountry:D.iss,frontImage:D.front,backImage:needBack()?D.back:undefined},
+        function(){ $('mainBtn').textContent='Server busy, retrying…'; })
       .then(function(r){ busy=false;
         if(r.ok){ done('Under Review','Your documents were sent to our team. This usually takes 24-48 hours. You will get an email once it is reviewed.'); }
-        else { var m=r.status===401?'Please log in to continue.':(r.d&&r.d.message)||'Submission failed. Please try again.'; $('eSubmit').textContent=m; $('eSubmit').classList.remove('hidden'); show('3'); }
-      }).catch(function(){ busy=false; $('eSubmit').textContent='Network error. Please try again.'; $('eSubmit').classList.remove('hidden'); show('3'); });
+        else { show('3'); $('eSubmit').textContent=whyFailed(r); $('eSubmit').classList.remove('hidden'); }
+      });
     } else if(page==='ad'){
       if(!D.addr){ $('eAd').classList.remove('hidden'); return; }
       busy=true; $('mainBtn').disabled=true; $('mainBtn').textContent='Please wait…'; $('eAdSubmit').classList.add('hidden');
-      api('/api/p2p/kyc/address',{method:'POST',body:{image:D.addr}}).then(function(r){ busy=false;
+      sendDocs('/api/p2p/kyc/address',{image:D.addr},function(){ $('mainBtn').textContent='Server busy, retrying…'; })
+      .then(function(r){ busy=false;
         if(r.ok){ done('Address Under Review','Your proof of address was sent to our team for review.'); }
-        else { $('eAdSubmit').textContent=r.status===401?'Please log in to continue.':(r.d&&r.d.message)||'Upload failed. Please try again.'; $('eAdSubmit').classList.remove('hidden'); show('ad'); }
-      }).catch(function(){ busy=false; $('eAdSubmit').textContent='Network error. Please try again.'; $('eAdSubmit').classList.remove('hidden'); show('ad'); });
+        else { show('ad'); $('eAdSubmit').textContent=whyFailed(r); $('eAdSubmit').classList.remove('hidden'); }
+      });
     }
   });
   function done(t,txt){ $('doneTitle').textContent=t; $('doneText').textContent=txt; show('done'); $('mainBtn').classList.remove('hidden'); $('mainBtn').textContent='Done'; $('mainBtn').disabled=false; page='done-btn'; refresh(); }

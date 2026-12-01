@@ -1,0 +1,127 @@
+/* Layout of the P2P order pages (/p2p-order-flow). Written dark; theme-light.js makes the bright version. */
+.screen [hidden] { display: none !important; }
+.of-nav { display: none; }
+
+.of-scroll { flex: 1; }
+.of-warn { margin: 0 20px 16px; padding: 10px 14px 10px 38px; border-radius: 8px; background: rgba(246, 143, 21, 0.12); color: rgba(255, 255, 255, 0.86); font-size: 13px; line-height: 1.5; position: relative; }
+.of-warn::before { content: '!'; position: absolute; left: 13px; top: 12px; width: 15px; height: 15px; border-radius: 50%; background: #F68F15; color: #fff; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.of-side { padding: 0 20px 14px; font-size: 16px; font-weight: 700; }
+.of-side b { color: #20b26c; }
+.page-heading .timer-row #timer2 { color: #ef454a; font-weight: 700; }
+.of-green, .of-green span { color: #20b26c; }
+
+.of-step-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.of-help { background: transparent; border: 1px solid rgba(246, 143, 21, 0.55); color: #F68F15; border-radius: 20px; padding: 4px 12px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.step-content { flex: 1; min-width: 0; }
+#screen-transfer .transfer-details { background: transparent; border: 1px solid rgba(255, 255, 255, 0.09); }
+#screen-transfer .account-note { padding: 0; margin-top: 0; }
+#tf-seller-terms { margin-left: 0 !important; margin-right: 0 !important; }
+.of-more summary { list-style: none; cursor: pointer; font-size: 14px; padding: 8px 0 2px; color: #fff; }
+.of-more summary::-webkit-details-marker { display: none; }
+.of-more summary::after { content: '▾'; margin-left: 6px; color: #888; }
+.of-more[open] summary::after { content: '▴'; }
+
+.of-faq { padding: 12px 20px 24px; }
+.of-faq h2 { font-size: 15px; margin-bottom: 10px; }
+.of-faq details { background: rgba(255, 255, 255, 0.05); border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; font-size: 13px; }
+.of-faq summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+.of-faq p { color: #8b8f96; line-height: 1.6; margin-top: 8px; }
+
+.of-actions .btn-secondary, .of-ended .btn-secondary, #ogCancelBtn, #ogDisputeBtn { border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 50px; }
+body[data-of-state="release"] #ogNextBtn { display: none !important; }
+.of-again-copy { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; }
+.of-again-copy strong { font-size: 14px; }
+.of-again-copy span { font-size: 12px; color: #8b8f96; }
+.of-ended { display: flex; flex-direction: column; gap: 10px; }
+.of-ended .btn-secondary { margin-top: 0; }
+#screen-transfer, #screen-order-generated { padding-bottom: 190px; }
+#screen-canceled { padding-bottom: 220px; }
+
+/* ---------- order chat: first cards ---------- */
+#cvxChatIntro { padding: 12px 16px 4px; display: flex; flex-direction: column; gap: 10px; }
+.of-card { border-radius: 10px; padding: 10px 12px; font-size: 12px; line-height: 1.6; background: rgba(255, 255, 255, 0.06); color: #a6abb2; }
+.of-card b { color: #fff; }
+.of-card em { font-style: normal; color: #ef454a; font-weight: 600; }
+.of-card .of-buy { color: #20b26c; }
+
+/* ---------- buy panel ---------- */
+#screen-buy .tabs, #screen-buy .usdt-equiv { display: none; }
+.of-field-label { display: block; font-size: 12px; color: #8b8f96; margin-bottom: 4px; }
+#screen-buy .amount-input-box > .of-field { flex: 1; min-width: 0; }
+#screen-buy .amount-input-box input { width: 100%; }
+.of-protect { text-align: center; font-size: 12px; color: #8b8f96; padding: 10px 20px 0; }
+.of-protect::before { content: '✔'; color: #20b26c; margin-right: 6px; }
+
+@media (min-width: 900px) {
+  .app { max-width: 1200px; }
+  .of-nav { display: flex; align-items: center; gap: 28px; height: 56px; padding: 0 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.09); position: sticky; top: 0; background: #000; z-index: 20; }
+  .of-nav img { width: 28px; height: 28px; border-radius: 6px; }
+  .of-nav a { color: #8b8f96; text-decoration: none; font-size: 14px; font-weight: 600; line-height: 54px; border-bottom: 2px solid transparent; }
+  .of-nav a.on { color: #fff; border-bottom-color: #F68F15; }
+  .of-nav a:last-child { margin-left: auto; }
+  .screen { min-height: calc(100dvh - 56px); padding-bottom: 40px; }
+  #screen-transfer, #screen-order-generated { padding-bottom: 40px; }
+  #screen-order-generated .topbar, #screen-transfer .topbar, #screen-canceled .topbar { padding-top: 12px; padding-bottom: 0; }
+  body.of-docked #screen-order-generated, body.of-docked #screen-transfer, body.of-docked #screen-canceled { width: calc(100% - 430px); }
+  body.of-docked .seller-card .chat-btn { display: none; }
+
+  .screen .bottom-fixed { position: static; transform: none; max-width: none; width: auto; background: transparent; padding: 18px 20px; }
+  #screen-transfer .of-actions, #screen-order-generated .bottom-fixed { display: flex; gap: 12px; flex-wrap: wrap; }
+  #screen-transfer .of-actions button, #screen-order-generated .bottom-fixed button { width: auto; min-width: 190px; margin-top: 0; padding: 13px 28px; font-size: 14px; }
+  #screen-transfer .of-actions { padding-left: 62px; }
+  #screen-canceled { padding-bottom: 40px; }
+  .of-ended #orderInquiryBtn { width: 100%; }
+  .of-again { background: rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 16px; }
+  .of-again .btn-primary { width: auto; padding: 12px 26px; font-size: 14px; }
+
+  /* the chat sits beside the order */
+  #screen-chat.of-docked { position: fixed !important; inset: auto !important; top: 76px !important; right: max(20px, calc((100vw - 1200px) / 2 + 20px)) !important; width: 390px; height: calc(100dvh - 96px) !important; max-height: 720px !important; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 16px; z-index: 15 !important; }
+  #screen-chat.of-docked .topbar .back-btn, #screen-chat.of-docked .topbar .more-btn, #screen-chat.of-docked .online-row + div { display: none !important; }
+  #screen-chat.of-docked .topbar { justify-content: flex-start; padding: 14px 18px 2px; }
+  #screen-chat.of-docked .topbar .title { position: static; transform: none; }
+  #screen-chat.of-docked .online-row { justify-content: flex-start; padding: 0 18px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.09); }
+  #screen-chat.of-docked .chat-input-bar { position: static; transform: none; width: 100%; max-width: none; }
+
+  /* buy: advertiser on the left, the amounts on the right */
+  #screen-buy.active { display: grid; grid-template-columns: 1fr 460px; grid-template-rows: auto auto auto auto auto auto auto 1fr; column-gap: 40px; align-content: start; }
+  #screen-buy .topbar { grid-column: 1 / -1; grid-row: 1; justify-content: flex-start; gap: 10px; }
+  #screen-buy .topbar .title { position: static; transform: none; }
+  #screen-buy .advertiser-terms { grid-column: 1; grid-row: 2 / 5; }
+  #screen-buy .seller-stats { grid-column: 1; grid-row: 5 / 9; align-self: start; }
+  #screen-buy .price-row { grid-column: 2; grid-row: 2; justify-content: flex-start; }
+  #screen-buy .of-pay { grid-column: 2; grid-row: 3; }
+  #screen-buy .of-receive { grid-column: 2; grid-row: 4; }
+  #screen-buy .limit-text { grid-column: 2; grid-row: 5; }
+  #screen-buy .payment-select { grid-column: 2; grid-row: 6; }
+  #screen-buy .bottom-fixed { grid-column: 2; grid-row: 7; position: static !important; }
+  #screen-buy .of-protect { grid-column: 2; grid-row: 8; align-self: start; padding-top: 0; }
+}
+
+/* chat text: sizes and weights of the reference chat */
+#screen-chat, #screen-chat input, #screen-chat button { font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+#screen-chat .topbar .title { font-size: 15.3px; font-weight: 600; line-height: 16px; }
+#screen-chat .online-text { font-size: 12px; font-weight: 500; line-height: 16px; }
+#screen-chat .msg-time { font-size: 12px; line-height: 18px; color: #a1a5ab; }
+#screen-chat .msg-sender, #screen-chat .msg-bubble-wrap > div:not(.msg-bubble) { font-size: 12px !important; line-height: 18px; color: #a1a5ab !important; }
+#screen-chat .msg-bubble { font-size: 14px; font-weight: 400; line-height: 22px; padding: 9px 12px; border-radius: 8px; overflow-wrap: anywhere; }
+#screen-chat .msg-bubble-wrap img { border-radius: 8px !important; }
+#screen-chat .system-msg { font-size: 14px; font-weight: 400; line-height: 20px; padding: 9px 16px; border: 0; border-radius: 8px; margin: 8px 0; }
+#screen-chat .system-msg .sys-meta { font-size: 12px; line-height: 18px; }
+#screen-chat .of-card { font-size: 14px; line-height: 22px; padding: 12px 16px; border-radius: 8px; }
+#screen-chat .chat-input { font-size: 16px; font-weight: 500; line-height: 21px; }
+
+/* page skeleton while the ad or the order is on its way */
+#loadingOverlay { background: #000; }
+.of-skel { width: 100%; max-width: 480px; padding: 18px 20px; display: flex; flex-direction: column; gap: 18px; overflow: hidden; }
+.of-skel i { display: block; flex: none; border-radius: 8px; background: rgba(255, 255, 255, 0.08); animation: of-skel 1.2s ease-in-out infinite; }
+.of-skel span { display: flex; justify-content: space-between; }
+@keyframes of-skel { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .of-skel i { animation: none; } }
+#screen-chat .msg-own { font-size: 14px !important; font-weight: 400; line-height: 22px; padding: 9px 12px !important; border-radius: 8px !important; overflow-wrap: anywhere; }
+#screen-chat .msg-own-time { font-size: 12px !important; line-height: 18px; color: #a1a5ab !important; }
+/* amount and time on the left of the Pay button */
+#screen-chat #chatPayBar { justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0 2px; }
+#screen-chat #chatPayBar .amount { font-size: 16px; font-weight: 600; line-height: 22px; }
+#screen-chat #chatPayBar .ctimer { font-size: 12px; line-height: 18px; color: #8b8f96; }
+#screen-chat #chatPayBar .ctimer span { color: #f7a600; font-weight: 600; }
+

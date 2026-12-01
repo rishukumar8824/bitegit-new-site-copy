@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"/>
+  <meta charset="UTF-8"/><script src="/theme-light.js?v=20261130c" data-cfasync="false"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
   <title>Bitcovex — Login / Register</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
@@ -98,7 +98,7 @@
   <!-- Header -->
   <header class="bx-header">
     <a href="/" class="bx-brand">
-      <img src="/images/bitegit-logo.png" alt="Bitcovex"/>
+      <img src="/images/bitegit-logo.png?v=20261128" alt="Bitcovex"/>
       <span>Bitcovex</span>
     </a>
     <div class="bx-header-right">
@@ -112,7 +112,7 @@
   <aside class="bx-nav-drawer" id="bxNavDrawer">
     <div class="bx-nav-head">
       <strong style="display:flex;align-items:center;gap:7px;">
-        <img src="/images/bitegit-logo.png" alt="Bitcovex" width="26" height="26" style="display:block;object-fit:contain;flex-shrink:0;border-radius:5px;" />
+        <img src="/images/bitegit-logo.png?v=20261128" alt="Bitcovex" width="26" height="26" style="display:block;object-fit:contain;flex-shrink:0;border-radius:5px;" />
         <span style="color:#00FFFF;font-size:1.1rem;font-weight:700;">Bitcovex</span>
       </strong>
       <button class="bx-nav-close" id="bxNavClose">✕</button>
@@ -180,7 +180,7 @@
       <!-- Email field -->
       <div class="bx-field" id="bxEmailField">
         <div class="bx-input-wrap">
-          <input class="bx-input" type="email" id="bxEmail" placeholder="Please enter your email address" autocomplete="email"/>
+          <input class="bx-input" type="email" id="bxEmail" data-email-suggest placeholder="Please enter your email address" autocomplete="email"/>
         </div>
       </div>
 
@@ -369,5 +369,6 @@
     setChannel('email');
   })();
   </script>
+  <script src="/bx/email-suggest.js?v=20261128e"></script>
 </body>
 </html>

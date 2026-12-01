@@ -1,4 +1,4 @@
-// Wire Bitbase's OWN login/register UI to the Bitcovex backend.
+// Wire the page's own login/register UI to the Bitcovex backend.
 // Reuses the page's native input/button components (no custom UI):
 // clones the email field to make a matching password field, then wires the
 // existing submit button to /api/p2p/login (Mongo auth, auto-registers).
@@ -31,7 +31,7 @@
     if (document.getElementById('cvxPass')) return true;
 
     const grp = fieldGroup(ei);
-    // clone the whole field group to get an identical, Bitbase-styled password field
+    // clone the whole field group to get an identical, identically styled password field
     const pgrp = grp.cloneNode(true);
     const pin = pgrp.querySelector('input');
     if (!pin) return false;

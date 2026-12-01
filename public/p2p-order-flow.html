@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
+  <meta charset="UTF-8" /><script src="/theme-light.js?v=20261130c" data-cfasync="false"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>P2P Order Flow</title>
   <style>
@@ -274,7 +274,7 @@
     }
     .chat-header .pay-info .amount { font-size: 17px; font-weight: 700; color: #fff; }
     .chat-header .pay-info .ctimer { font-size: 13px; color: rgba(255,255,255,0.52); margin-top: 2px; }
-    .chat-header .pay-info .ctimer span { color: #27d1ff; font-weight: 700; }
+    .chat-header .pay-info .ctimer span { color: #f7a600; font-weight: 700; }
     .pay-btn {
       min-width: 98px; height: 38px; padding: 0 20px; background: #fff;
       border: 1px solid rgba(255,255,255,0.12); border-radius: 10px;
@@ -367,7 +367,7 @@
       color: #f5fbff;
     }
     .msg-avatar.msg-avatar-support {
-      background: linear-gradient(145deg, #14443f 0%, #27b7c4 100%);
+      background: linear-gradient(145deg, #4a3400 0%, #f7a600 100%);
       border-color: rgba(103, 255, 232, 0.58);
       color: #faffff;
     }
@@ -455,9 +455,9 @@
       border: 1.5px solid #333; border-radius: 10px;
       padding: 16px; font-size: 15px; color: #fff;
       cursor: pointer; transition: border-color 0.2s, background 0.2s;
-      -webkit-tap-highlight-color: rgba(0,212,212,0.1);
+      -webkit-tap-highlight-color: rgba(247,166,0,0.1);
     }
-    .paid-option.selected { border-color: #F68F15; background: rgba(0,212,212,0.06); }
+    .paid-option.selected { border-color: #F68F15; background: rgba(247,166,0,0.06); }
 
     .confirm-btn {
       margin: 8px 20px 0;
@@ -522,8 +522,9 @@
     .toast-msg {
       position: fixed; left: 50%; transform: translateX(-50%);
       bottom: 140px; background: #fff; color: #000;
-      padding: 12px 24px; border-radius: 50px; font-size: 14px; font-weight: 600;
-      white-space: nowrap; z-index: 200; opacity: 0; transition: opacity 0.3s;
+      padding: 12px 24px; border-radius: 22px; font-size: 14px; font-weight: 600;
+      width: max-content; max-width: calc(100vw - 32px); text-align: center;
+      z-index: 200; opacity: 0; transition: opacity 0.3s;
     }
     .toast-msg.show { opacity: 1; }
 
@@ -537,6 +538,9 @@
       .paid-sheet { max-width: 100%; }
     }
   </style>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="/bx/order-flow.css?v=20261130d" />
 </head>
 <body>
 <div class="app">
@@ -556,7 +560,7 @@
     </div>
 
     <div class="price-row" style="margin-top:10px;">
-      Price <strong id="buy-price" style="color:#fff;">₹101.3</strong> <span class="refresh-icon">↺</span>
+      Price <strong id="buy-price" style="color:#fff;">—</strong> <span class="refresh-icon">↺</span>
     </div>
 
     <div class="amount-input-box">
@@ -567,37 +571,37 @@
       </div>
     </div>
 
-    <div class="limit-text" id="limitText">Limit ₹1,000 - ₹6,000</div>
-    <div class="usdt-equiv" id="equivText">≈ <span>9.87 USDT</span></div>
+    <div class="limit-text" id="limitText"></div>
+    <div class="usdt-equiv" id="equivText"></div>
 
     <div class="payment-select" id="paymentSelect">
       <div class="left">
         <div class="payment-dot"></div>
-        <span id="selectedPayment">Digital eRupee</span>
+        <span id="selectedPayment">—</span>
       </div>
       <span style="color:#555; font-size:18px;">▾</span>
     </div>
 
     <div class="advertiser-terms">
       <h3>Advertiser terms</h3>
-      <p id="buy-terms">3rd party payment not allowed .. send qr in chat</p>
+      <p id="buy-terms"></p>
     </div>
 
     <div class="seller-stats">
       <div class="seller-stats-top">
         <div style="display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;">
-          <div class="seller-avatar" id="buySellerAvatar" style="flex-shrink:0;">E<div class="dot"></div></div>
+          <div class="seller-avatar" id="buySellerAvatar" style="flex-shrink:0;"><div class="dot"></div></div>
           <div style="min-width:0;overflow:hidden;white-space:nowrap;">
-            <span id="buy-seller-name" style="font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;display:inline-block;vertical-align:middle;">ER.LAOR</span>
+            <span id="buy-seller-name" style="font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;display:inline-block;vertical-align:middle;">—</span>
             <span class="star-icon">✦</span>
           </div>
         </div>
         <div style="font-size:22px;color:#555;cursor:pointer;flex-shrink:0;">→</div>
       </div>
-      <div class="stat-row"><span class="slabel">Pay within</span><span class="sval" id="stat-pay-within">15 minute(s)</span></div>
-      <div class="stat-row"><span class="slabel">Historical orders</span><span class="sval" id="stat-historical">Buy 0 &nbsp; Sell 0</span></div>
-      <div class="stat-row"><span class="slabel">30D average release time</span><span class="sval" id="stat-avg-release">&lt; 5 min</span></div>
-      <div class="stat-row"><span class="slabel">Completed orders (both parties)</span><span class="sval" id="stat-completed">0</span></div>
+      <div class="stat-row"><span class="slabel">Pay within</span><span class="sval" id="stat-pay-within">—</span></div>
+      <div class="stat-row"><span class="slabel">Historical orders</span><span class="sval" id="stat-historical">—</span></div>
+      <div class="stat-row"><span class="slabel">30D average release time</span><span class="sval" id="stat-avg-release">—</span></div>
+      <div class="stat-row"><span class="slabel">Completed orders (both parties)</span><span class="sval" id="stat-completed">—</span></div>
       <div class="stat-row"><span class="slabel">Account signup time</span><span class="sval" id="stat-signup">—</span></div>
     </div>
 
@@ -617,6 +621,7 @@
       <h1>The order has been generated.<br>Proceed to payment.</h1>
       <div class="timer-row">Please pay within <span id="timer1">15:00</span> .</div>
     </div>
+    <div class="of-warn" id="ogWarn" hidden></div>
 
     <div class="seller-card">
       <div class="seller-top">
@@ -680,29 +685,30 @@
     <div class="bottom-fixed">
       <button class="btn-primary" id="ogNextBtn">Continue to Pay</button>
       <button class="btn-secondary" id="ogCancelBtn">Cancel</button>
+      <button class="btn-secondary" id="ogDisputeBtn" type="button" hidden>Order Dispute?</button>
     </div>
   </div>
 
   <!-- ============================================================ -->
-  <!-- SCREEN 3: Transfer Funds                                      -->
+  <!-- SCREEN 3: Pending payment                                     -->
   <!-- ============================================================ -->
   <div class="screen" id="screen-transfer">
-    <div style="overflow-y:auto;flex:1;padding-bottom:120px;">
+    <div class="of-scroll">
       <div class="topbar">
         <div class="back-btn" id="tfBackBtn">←</div>
       </div>
       <div class="page-heading">
-        <h1 id="tf-heading">Please use Digital eRupee to transfer funds</h1>
-        <div class="timer-row">Please pay within <span id="timer2">15:00</span>.</div>
+        <h1>Pending for Payment</h1>
+        <div class="timer-row">Note: The order will be automatically canceled if the button is not clicked by the deadline. <span id="timer2">15:00</span></div>
       </div>
+      <div class="of-warn">Make the payment exactly as shown in the order details. The order is canceled when the countdown ends.</div>
 
       <div class="seller-card">
         <div class="seller-top">
           <div class="seller-info">
             <div class="seller-avatar" id="tfSellerAvatar">E<div class="dot"></div></div>
             <div>
-              <span class="seller-name" id="tfSellerName">ER.LAOR</span>
-              <span class="star-icon">✦</span>
+              <span class="seller-name" id="tfSellerName">—</span>
             </div>
           </div>
           <div class="chat-btn" id="tfChatBtn">
@@ -714,52 +720,72 @@
         </div>
       </div>
 
+      <div class="of-side"><b>Buy</b> USDT</div>
+
       <div class="steps-container">
         <div class="step-item">
           <div class="step-num">1</div>
           <div class="step-content">
-            <h3>Exit the App and transfer funds to the following recipient's account.</h3>
-            <p>During the transfer, please avoid using terms like BTC, USDT, Bitget, or similar, in the remarks, to prevent issues like the payment being intercepted or the account being frozen.</p>
-
+            <div class="of-step-head">
+              <h3 id="tf-heading">Transfer to the seller</h3>
+              <button type="button" class="of-help" id="tfHelpBtn">Have issues in trading?</button>
+            </div>
             <div class="transfer-details">
               <div class="trow">
-                <span class="tlabel">Trading amount</span>
-                <span class="tval big"><span id="tf-trading-amount">₹ 1,000</span> <span class="copy-icon" data-copy="tf-trading-amount"></span></span>
+                <span class="tlabel">Fiat Amount</span>
+                <span class="tval big of-green"><span id="tf-trading-amount">—</span> <span class="copy-icon" data-copy="tf-trading-amount"></span></span>
               </div>
               <div class="trow">
-                <span class="tlabel">Recipient name</span>
+                <span class="tlabel">Name</span>
                 <span class="tval"><span id="tf-recipient-name">—</span> <span class="copy-icon" data-copy="tf-recipient-name"></span></span>
-              </div>
-              <div class="trow">
-                <span class="tlabel">Payment method</span>
-                <span class="tval"><span class="payment-dot"></span> <span id="tf-payment-method">Digital eRupee</span> <span class="copy-icon" data-copy="tf-payment-method"></span></span>
               </div>
               <div class="trow">
                 <span class="tlabel" id="tf-vpa-label">VPA / Account</span>
                 <span class="tval"><span id="tf-vpa">ask in chat</span> <span class="copy-icon" data-copy="tf-vpa"></span></span>
               </div>
+              <div class="trow">
+                <span class="tlabel">Payment method</span>
+                <span class="tval"><span class="payment-dot"></span> <span id="tf-payment-method">—</span> <span class="copy-icon" data-copy="tf-payment-method"></span></span>
+              </div>
+              <div class="trow">
+                <span class="tlabel">Order No.</span>
+                <span class="tval"><span id="tf-order-no">—</span> <span class="copy-icon" data-copy="tf-order-no"></span></span>
+              </div>
+              <details class="of-more">
+                <summary>Order Details</summary>
+                <div class="trow"><span class="tlabel">Price</span><span class="tval"><span id="tf-price">—</span></span></div>
+                <div class="trow"><span class="tlabel">Receive quantity</span><span class="tval"><span id="tf-quantity">—</span></span></div>
+                <div class="trow"><span class="tlabel">Order Time</span><span class="tval"><span id="tf-order-time">—</span></span></div>
+              </details>
             </div>
           </div>
         </div>
 
-        <div class="account-note" id="tf-account-note">
-          Please use an account under your name to make the transfer.
-        </div>
-
-        <div style="height:16px;"></div>
-
         <div class="step-item">
           <div class="step-num">2</div>
           <div class="step-content">
-            <h3>After completing the transfer, tap the Paid button.</h3>
+            <h3>After payment, tap the button below so the seller can release the crypto.</h3>
+            <p>Use only the payment details shown on this order. If anything is unclear, do not pay: ask in chat or cancel the order.</p>
+            <div class="account-note" id="tf-account-note">
+              Please use an account under your name to make the transfer.
+            </div>
           </div>
         </div>
       </div>
-    </div>
 
-    <div class="bottom-fixed">
-      <button class="btn-primary" id="tfPaidBtn">Paid</button>
-      <button class="btn-secondary" id="tfCancelBtn">Cancel</button>
+      <div class="bottom-fixed of-actions">
+        <button class="btn-primary" id="tfPaidBtn">Payment Completed</button>
+        <button class="btn-secondary" id="tfCancelBtn">Cancel Order</button>
+      </div>
+
+      <div class="of-faq">
+        <h2>FAQ</h2>
+        <details><summary>What should I do at this step?</summary><p>Send the exact amount from an account in your own name to the payment details shown above, then tap Payment Completed.</p></details>
+        <details><summary>The payment details are unclear or the payment fails. What now?</summary><p>Do not pay. Ask the seller in the order chat, or cancel the order if it cannot be resolved.</p></details>
+        <details><summary>The seller asks for extra fees or more information.</summary><p>Do not pay anything beyond the order amount. Keep all messages in the order chat and raise an appeal if needed.</p></details>
+        <details><summary>The seller asks me to pay a different person.</summary><p>Do not pay a third party. Cancel the order.</p></details>
+        <details><summary>What if I tap Payment Completed without paying?</summary><p>The seller will not receive money and will not release the crypto. Only tap it after you have really paid.</p></details>
+      </div>
     </div>
   </div>
 
@@ -799,7 +825,7 @@
           </div>
           <button id="chatCancelOrAppealBtn" style="display:none;background:transparent;border:1px solid rgba(255,255,255,0.18);color:rgba(255,255,255,0.55);border-radius:8px;padding:6px 14px;font-size:12px;cursor:pointer;flex-shrink:0;">Cancel</button>
         </div>
-        <div id="chatAppealBanner" style="display:none;margin-top:8px;padding:8px 10px;background:rgba(0,180,216,0.07);border-radius:8px;border:1px solid rgba(0,180,216,0.18);font-size:12px;color:rgba(255,255,255,0.55);line-height:1.5;">
+        <div id="chatAppealBanner" style="display:none;margin-top:8px;padding:8px 10px;background:rgba(247,166,0,0.07);border-radius:8px;border:1px solid rgba(247,166,0,0.18);font-size:12px;color:rgba(255,255,255,0.55);line-height:1.5;">
           Haven't received your assets? <span id="chatFileAppealBtn" style="color:#F68F15;cursor:pointer;font-weight:600;text-decoration:underline;">File an appeal</span> and wait for our customer support team to help.
         </div>
       </div>
@@ -945,6 +971,7 @@
       <h1>Canceled</h1>
       <div style="font-size:14px;color:#888;margin-top:6px;">Order is canceled. Do not initiate another payment.</div>
     </div>
+    <div class="of-warn" id="cnWarn" hidden></div>
 
     <div class="seller-card">
       <div class="seller-top">
@@ -996,10 +1023,17 @@
       <span class="label">Order time</span>
       <span class="value" style="font-size:13px;" id="cn-order-time">—</span>
     </div>
+    <div class="detail-row">
+      <span class="label">Payment method</span>
+      <span class="value"><span class="payment-dot"></span> <span id="cn-payment-method">—</span></span>
+    </div>
 
-    <div class="bottom-fixed">
-      <button class="btn-primary" id="placeNewOrderBtn">Place a new order</button>
+    <div class="bottom-fixed of-ended">
       <button class="btn-secondary" id="orderInquiryBtn" type="button">Order inquiry</button>
+      <div class="of-again">
+        <div class="of-again-copy" id="cnAgainCopy" hidden><strong>Still want to trade?</strong><span>Pick another merchant from the P2P list.</span></div>
+        <button class="btn-primary" id="placeNewOrderBtn">Place a new order</button>
+      </div>
     </div>
   </div>
 
@@ -1056,7 +1090,7 @@
         <span id="appealImageCount" style="font-size:12px;color:#F68F15;">0/3</span>
       </div>
       <input id="appealImageInput" type="file" accept="image/*" multiple style="display:none;" />
-      <button id="appealImagePickBtn" type="button" style="width:100%;padding:12px;border-radius:12px;border:1px dashed rgba(0,212,212,0.35);background:rgba(0,212,212,0.06);color:#9deef0;font-size:13px;font-weight:600;cursor:pointer;">+ Add screenshots</button>
+      <button id="appealImagePickBtn" type="button" style="width:100%;padding:12px;border-radius:12px;border:1px dashed rgba(247,166,0,0.35);background:rgba(247,166,0,0.06);color:#9deef0;font-size:13px;font-weight:600;cursor:pointer;">+ Add screenshots</button>
       <div id="appealImagePreview" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;"></div>
       <div style="display:flex;gap:10px;margin-top:18px;">
         <button id="appealCancelBtn" type="button" style="flex:1;padding:13px 16px;border-radius:14px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);color:rgba(255,255,255,0.72);font-size:14px;font-weight:600;cursor:pointer;">Cancel</button>
@@ -1156,16 +1190,25 @@
   </div>
 
   <!-- Loading overlay -->
-  <div id="loadingOverlay" style="position:fixed;inset:0;background:#000;z-index:999;display:flex;align-items:center;justify-content:center;transition:opacity 0.15s;pointer-events:none;">
-    <div style="width:32px;height:32px;border:2px solid #222;border-top-color:#F68F15;border-radius:50%;animation:spin 0.7s linear infinite;"></div>
+  <div id="loadingOverlay" role="status" aria-label="Loading" style="position:fixed;inset:0;z-index:150;display:flex;justify-content:center;transition:opacity 0.15s;pointer-events:none;">
+    <div class="of-skel" aria-hidden="true"><i style="width:34px;height:34px"></i><i style="width:55%;height:26px"></i><i style="width:80%;height:12px"></i><i style="width:100%;height:78px"></i><i style="width:100%;height:78px"></i><i style="width:40%;height:12px"></i><i style="width:100%;height:52px"></i><span><i style="width:34%;height:12px"></i><i style="width:24%;height:12px"></i></span><span><i style="width:34%;height:12px"></i><i style="width:24%;height:12px"></i></span><span><i style="width:34%;height:12px"></i><i style="width:24%;height:12px"></i></span><span><i style="width:34%;height:12px"></i><i style="width:24%;height:12px"></i></span><span><i style="width:34%;height:12px"></i><i style="width:24%;height:12px"></i></span><i style="width:100%;height:52px"></i></div>
   </div>
   <style>@keyframes spin{to{transform:rotate(360deg)}} @keyframes _spin{to{transform:rotate(360deg)}}</style>
+
+  <!-- Order could not be loaded -->
+  <div id="orderProblem" role="alert" style="display:none;position:fixed;inset:0;z-index:160;background:#000;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;">
+    <div id="orderProblemTitle" style="font-size:18px;font-weight:700;color:#fff;"></div>
+    <div id="orderProblemText" style="font-size:14px;line-height:1.5;color:#9a9a9a;margin-top:10px;max-width:320px;"></div>
+    <button type="button" id="orderProblemRetry" onclick="retryOrderLoad()" style="margin-top:24px;width:100%;max-width:320px;height:46px;border:none;border-radius:23px;background:#f7a600;color:#000;font-size:15px;font-weight:700;cursor:pointer;">Retry</button>
+    <button type="button" onclick="returnToOrdersScreen('pending', 'inprogress')" style="margin-top:12px;width:100%;max-width:320px;height:46px;border:1px solid #333;border-radius:23px;background:transparent;color:#fff;font-size:15px;font-weight:600;cursor:pointer;">My orders</button>
+  </div>
 
   <!-- Toast -->
   <div class="toast-msg" id="toast">Copied!</div>
 
 </div>
 
+<script src="/bx/captcha.js?v=20261201b"></script>
 <script>
   // ============================================================
   // STATE
@@ -1827,7 +1870,19 @@
       _bootFailSafeTimer = null;
     }
     el.style.opacity = '0';
-    setTimeout(function() { el.style.display = 'none'; }, 150);
+    el.style.pointerEvents = 'none';
+    clearTimeout(el._hide);
+    el._hide = setTimeout(function() { el.style.display = 'none'; }, 150);
+  }
+
+  // the page skeleton, which also keeps a second tap away while an order is being made
+  function showLoading() {
+    var el = document.getElementById('loadingOverlay');
+    if (!el) return;
+    clearTimeout(el._hide);
+    el.style.display = 'flex';
+    el.style.opacity = '1';
+    el.style.pointerEvents = 'auto';
   }
 
   function armBootFailSafe() {
@@ -1835,6 +1890,8 @@
       clearTimeout(_bootFailSafeTimer);
     }
     _bootFailSafeTimer = setTimeout(function() {
+      // an order waits for its own loader, which ends in the order or a Retry screen
+      if (new URLSearchParams(window.location.search).get('orderId')) return;
       hideLoading();
       if (!currentOrder) {
         showScreen('screen-buy');
@@ -1859,8 +1916,9 @@
       loadExistingOrder(orderId, openChat, requestedScreen);
     } else if (!orderId) {
       showScreen('screen-buy');
-      loadAd();
-      hideLoading();
+      var adReady = loadAd();
+      // a remembered ad is drawn at once; otherwise the skeleton stays until the ad arrives
+      if (currentAd) hideLoading(); else adReady.then(hideLoading, hideLoading);
     }
 
     // Always resolve auth FIRST so isSeller is determined correctly on the very first
@@ -1951,7 +2009,8 @@
     if (s === 'RELEASED' || s === 'COMPLETED') {
       return { main: 'ended', sub: 'completed' };
     }
-    if (s === 'CANCELLED' || s === 'EXPIRED') {
+    // RESOLVED is an appeal decided for the seller: the order ended without a release
+    if (s === 'CANCELLED' || s === 'EXPIRED' || s === 'RESOLVED') {
       return { main: 'ended', sub: 'canceled' };
     }
     return { main: 'pending', sub: 'inprogress' };
@@ -1959,7 +2018,10 @@
 
   function returnToOrdersScreen(mainTab, subTab) {
     rememberOrdersFocus(mainTab, subTab);
-    navTo('/p2p#orders');
+    var query = subTab === 'dispute' ? '?tab=appeal'
+      : mainTab === 'ended' ? '?tab=closed&result=' + (subTab === 'completed' ? 'done' : 'canceled')
+      : '';
+    navTo('/p2p-order-history' + query);
   }
 
   function returnToCurrentOrderBucket(status) {
@@ -2014,9 +2076,9 @@
 
   function _applyPaidLockButton(btnEl) {
     if (!btnEl) return;
-    btnEl.style.background = 'rgba(0,212,212,0.12)';
+    btnEl.style.background = 'rgba(247,166,0,0.12)';
     btnEl.style.color = '#F68F15';
-    btnEl.style.border = '1px solid rgba(0,212,212,0.3)';
+    btnEl.style.border = '1px solid rgba(247,166,0,0.3)';
     btnEl.style.cursor = 'default';
     btnEl.style.pointerEvents = 'none';
     btnEl.disabled = true;
@@ -2052,10 +2114,10 @@
   function resetTransferScreenPaidState() {
     var tfBtn = document.getElementById('tfPaidBtn');
     var tfCancelBtn = document.getElementById('tfCancelBtn');
-    _resetPaidLockButton(tfBtn, 'Paid');
+    _resetPaidLockButton(tfBtn, 'Payment Completed');
     if (tfCancelBtn) {
       tfCancelBtn.style.display = '';
-      _resetPaidLockButton(tfCancelBtn, 'Cancel');
+      _resetPaidLockButton(tfCancelBtn, 'Cancel Order');
     }
   }
 
@@ -2437,17 +2499,71 @@
     }
   }
 
+  // An order is sent with its whole chat, so it can take a while on a slow line.
+  var ORDER_LOAD_TIMEOUT_MS = 25000;
+  var ORDER_RETRY_DELAY_MS = 2000;
+  var _orderLoads = {};
+  var _orderProblem = null;
+
+  // The page asks twice while opening (before and after sign-in); one request answers both.
+  function loadExistingOrder(orderId, forceOpenChat, requestedScreen) {
+    if (_orderLoads[orderId]) return _orderLoads[orderId];
+    var finished = function() { delete _orderLoads[orderId]; };
+    var run = _fetchExistingOrder(orderId, forceOpenChat, requestedScreen);
+    _orderLoads[orderId] = run;
+    run.then(finished, finished);
+    return run;
+  }
+
+  // Shown instead of the order when it cannot be loaded. An ad must never take its place:
+  // it reads like the order and a tap on it would start a new one.
+  function showOrderProblem(status, retrying) {
+    var box = document.getElementById('orderProblem');
+    var title = 'Couldn\u2019t load your order';
+    var text = 'Check your connection and try again. This does not cancel your order, but its timer keeps running. If you have already paid, do not pay again.';
+    if (status === 401) {
+      title = 'Please log in again';
+      text = 'Log in to open this order. If you have already paid, do not pay again.';
+    } else if (status === 403) {
+      title = 'This order is not available';
+      text = 'It can only be opened by its buyer or seller. Check which account you are using.';
+    } else if (status === 404) {
+      title = 'Order not found';
+      text = 'Check My orders. If you have already paid, do not pay again, and contact support.';
+    }
+    if (retrying) text = 'Trying again\u2026 This does not cancel your order. If you have already paid, do not pay again.';
+    document.getElementById('orderProblemTitle').textContent = title;
+    document.getElementById('orderProblemText').textContent = text;
+    var main = document.getElementById('orderProblemRetry');
+    main.textContent = status === 401 ? 'Log in' : 'Retry';
+    main.style.display = retrying ? 'none' : '';
+    box.style.display = 'flex';
+    hideLoading();
+  }
+
+  function hideOrderProblem() {
+    var box = document.getElementById('orderProblem');
+    if (box) box.style.display = 'none';
+  }
+
+  function retryOrderLoad() {
+    if (!_orderProblem) return;
+    if (_orderProblem.status === 401) { showLoginModal(true); return; }
+    loadExistingOrder(_orderProblem.orderId, _orderProblem.openChat, _orderProblem.screen);
+  }
+
   // Load existing order by ID (from pending orders list)
-  async function loadExistingOrder(orderId, forceOpenChat, requestedScreen) {
+  async function _fetchExistingOrder(orderId, forceOpenChat, requestedScreen) {
     // Show from localStorage cache instantly
     try {
       var cachedOrder = _readCachedOrderSnapshot(orderId);
       if (cachedOrder) {
         applyOrderAndShow(cachedOrder, forceOpenChat, requestedScreen);
+        hideOrderProblem();
         hideLoading();
         _warmChatMessages(orderId);
         // Verify & refresh from API in background (silent)
-        fetchJsonWithTimeout('/api/p2p/orders/' + encodeURIComponent(orderId), { credentials: 'include' }, 7000)
+        fetchJsonWithTimeout('/api/p2p/orders/' + encodeURIComponent(orderId), { credentials: 'include' }, ORDER_LOAD_TIMEOUT_MS)
           .then(function(result){
             if (!result || !result.response || !result.response.ok) return null;
             return result.payload || null;
@@ -2475,40 +2591,44 @@
       }
     } catch(e) {}
 
-    try {
-      var orderResult = await fetchJsonWithTimeout('/api/p2p/orders/' + encodeURIComponent(orderId), { credentials: 'include' }, 8000);
-      var res = orderResult.response;
-      if (!res.ok) {
-        hideLoading();
-        if (res.status === 401) {
-          showToast('Session refresh in progress. Please reopen the order once.');
-          return;
+    hideOrderProblem();
+    showLoading();
+    var status = 0;
+    for (var attempt = 1; attempt <= 2; attempt++) {
+      var result = null;
+      try {
+        result = await fetchJsonWithTimeout('/api/p2p/orders/' + encodeURIComponent(orderId), { credentials: 'include' }, ORDER_LOAD_TIMEOUT_MS);
+      } catch (_) {}
+      var res = result && result.response;
+      var data = (result && result.payload) || {};
+      var order = data.order || data;
+      // a reply cut off half way has no order in it, even when it started as OK
+      if (res && res.ok && order.id) {
+        if (_isPaidLikeStatus(order.status)) {
+          _clearPaidPending(orderId);
         }
-        showToast('Order not found');
-        showScreen('screen-buy');
-        loadAd();
+        if (Array.isArray(data.messages) && data.messages.length) {
+          order.messages = _mergeMessages(order.messages, data.messages);
+        }
+        try { localStorage.setItem('p2p_order_' + orderId, JSON.stringify(order)); } catch(e) {}
+        _cacheOrderMessagesFromOrder(order);
+        hideOrderProblem();
+        try { applyOrderAndShow(order, forceOpenChat, requestedScreen); } catch (e) { console.error(e); }
+        hideLoading();
         return;
       }
-      var data = orderResult.payload || {};
-      var order = data.order || data;
-      if (_isPaidLikeStatus(order.status)) {
-        _clearPaidPending(orderId);
-      }
-      if (Array.isArray(data.messages) && data.messages.length) {
-        order.messages = _mergeMessages(order.messages, data.messages);
-      }
-      try { localStorage.setItem('p2p_order_' + orderId, JSON.stringify(order)); } catch(e) {}
-      _cacheOrderMessagesFromOrder(order);
-      applyOrderAndShow(order, forceOpenChat, requestedScreen);
-      hideLoading();
-    } catch(e) {
-      hideLoading();
-      if (!currentOrder) {
-        showToast('Error loading order');
-        showScreen('screen-buy');
-        loadAd();
+      // loaded some other way while this request was out
+      if (currentOrder && currentOrder.id === orderId) { hideOrderProblem(); hideLoading(); return; }
+      status = res ? res.status : 0;
+      // "log in" and "not found" will not change by asking again
+      if (status >= 400 && status < 500) break;
+      if (attempt < 2) {
+        showOrderProblem(status, true);
+        await new Promise(function(resolve) { setTimeout(resolve, ORDER_RETRY_DELAY_MS); });
       }
     }
+    _orderProblem = { orderId: orderId, status: status, openChat: forceOpenChat, screen: requestedScreen };
+    showOrderProblem(status, false);
   }
 
   function buildReasonList() {
@@ -2907,13 +3027,16 @@
       errEl.style.display = 'block';
       return;
     }
+    // the slide puzzle comes first; closing it stays on the form
+    var captchaToken = await window.bitcovexCaptcha().catch(function() { return null; });
+    if (!captchaToken) return;
     setLoginBusy(true, 'Signing in...');
     try {
       var loginResult = await fetchJsonWithTimeout('/api/p2p/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ email: email, password: password })
+        body: JSON.stringify({ email: email, password: password, captchaToken: captchaToken })
       }, 8000);
       var res = loginResult.response;
       var data = loginResult.payload || {};
@@ -2967,6 +3090,7 @@
       if (currentAd) {
         cacheSelectedAd(currentAd);
         renderBuyForm();
+        if (adId) applyPrefill();
       }
     } catch (e) {
       ensurePreviewAd();
@@ -2988,11 +3112,11 @@
     setText('buy-price', '₹' + price.toFixed(2));
     var sellerName = ad.createdByUsername || ad.advertiser || 'SELLER';
     setText('buy-seller-name', sellerName);
-    setText('buy-terms', ad.remark || ad.terms || ad.remarks || '');
+    setText('buy-terms', ad.remark || ad.terms || ad.remarks || 'This advertiser has not added extra terms.');
     setText('stat-pay-within', (ad.payWindow || 15) + ' minute(s)');
-    setText('stat-historical', 'Buy ' + (ad.completedBuyOrders || 0) + '   Sell ' + (ad.completedSellOrders || 0));
-    setText('stat-avg-release', (ad.avgReleaseTime || '< 5') + ' min');
-    setText('stat-completed', String(ad.completedOrdersBothParties || 0));
+    setText('stat-historical', ad.completedBuyOrders == null ? '—' : 'Buy ' + ad.completedBuyOrders + '   Sell ' + (ad.completedSellOrders || 0));
+    setText('stat-avg-release', ad.avgReleaseTime ? ad.avgReleaseTime + ' min' : '—');
+    setText('stat-completed', ad.completedOrdersBothParties == null ? '—' : String(ad.completedOrdersBothParties));
     var createdAt = ad.createdAt ? new Date(ad.createdAt).toISOString().split('T')[0].replace(/-/g, '.') : '—';
     setText('stat-signup', createdAt);
     var minLim = ad.minLimit || 1000;
@@ -3005,9 +3129,11 @@
     if (ad.payments && ad.payments.length > 0) {
       setText('selectedPayment', ad.payments[0]);
       var psEl = document.getElementById('paymentSelect');
+      // The chips below replace #selectedPayment, so the choice is kept here too.
+      if (psEl) psEl.dataset.selected = ad.payments[0];
       if (psEl && ad.payments.length > 1) {
         var chipsHtml = ad.payments.map(function(pm, i) {
-          return '<span data-pm="'+escHtml(pm)+'" style="cursor:pointer;padding:5px 12px;border-radius:20px;font-size:13px;font-weight:600;border:1.5px solid '+(i===0?'#00b8d4':'rgba(255,255,255,0.15)')+';color:'+(i===0?'#00b8d4':'#aaa')+';background:'+(i===0?'rgba(0,184,212,0.08)':'transparent')+';transition:all 0.15s;">'+escHtml(pm)+'</span>';
+          return '<span data-pm="'+escHtml(pm)+'" style="cursor:pointer;padding:5px 12px;border-radius:20px;font-size:13px;font-weight:600;border:1.5px solid '+(i===0?'#f7a600':'rgba(255,255,255,0.15)')+';color:'+(i===0?'#f7a600':'#aaa')+';background:'+(i===0?'rgba(247,166,0,0.08)':'transparent')+';transition:all 0.15s;">'+escHtml(pm)+'</span>';
         }).join('');
         psEl.innerHTML = '<div id="pmChips" style="display:flex;flex-wrap:wrap;gap:8px;padding:4px 0;">'+chipsHtml+'</div>';
         psEl.addEventListener('click', function(e) {
@@ -3015,11 +3141,12 @@
           if (!chip) return;
           var selected = chip.getAttribute('data-pm');
           setText('selectedPayment', selected);
+          psEl.dataset.selected = selected;
           psEl.querySelectorAll('[data-pm]').forEach(function(c) {
             var active = c.getAttribute('data-pm') === selected;
-            c.style.borderColor = active ? '#00b8d4' : 'rgba(255,255,255,0.15)';
-            c.style.color = active ? '#00b8d4' : '#aaa';
-            c.style.background = active ? 'rgba(0,184,212,0.08)' : 'transparent';
+            c.style.borderColor = active ? '#f7a600' : 'rgba(255,255,255,0.15)';
+            c.style.color = active ? '#f7a600' : '#aaa';
+            c.style.background = active ? 'rgba(247,166,0,0.08)' : 'transparent';
           });
         });
       }
@@ -3039,6 +3166,30 @@
         buyBtn.style.opacity = '0.45';
         buyBtn.style.cursor = 'not-allowed';
       }
+    }
+  }
+
+  // Amount / payment method carried over from the /bx list and One-Click Buy
+  // pages. Applied once, so it never overwrites what the user types afterwards.
+  var _prefillDone = false;
+  function applyPrefill() {
+    if (_prefillDone || !currentAd) return;
+    var q = new URLSearchParams(window.location.search);
+    var amount = Number(q.get('amount'));
+    var pm = String(q.get('pm') || '');
+    var input = document.getElementById('buyAmount');
+    if (!input || (!(amount > 0) && !pm)) return;
+    _prefillDone = true;
+    if (pm) {
+      var chip = Array.prototype.filter.call(document.querySelectorAll('#pmChips [data-pm]'), function(c) {
+        return c.getAttribute('data-pm') === pm;
+      })[0];
+      if (chip) chip.click();
+    }
+    if (amount > 0) {
+      switchTab('fiat');
+      input.value = amount;
+      calcEquiv();
     }
   }
 
@@ -3105,7 +3256,8 @@
       }
     }
 
-    var payment = (document.getElementById('selectedPayment') || {}).textContent || 'UPI';
+    var payment = ((document.getElementById('paymentSelect') || {}).dataset || {}).selected ||
+      (document.getElementById('selectedPayment') || {}).textContent || 'UPI';
 
     if (btn) {
       btn.textContent = 'Creating order...';
@@ -3123,6 +3275,7 @@
         return;
       }
       if (!currentAd || !currentAd.id) { showToast('Ad not loaded. Please go back and try again.'); return; }
+      showLoading();
       var body = { adId: currentAd.id, paymentMethod: payment };
       if (isFiat) body.fiatAmount = fiatAmt; else body.cryptoAmount = cryptoAmt;
       var createResult = await fetchJsonWithTimeout('/api/p2p/orders', {
@@ -3143,6 +3296,7 @@
     } catch (e) {
       showToast(e && e.name === 'AbortError' ? 'Request timed out. Try again.' : 'Error: ' + (e && e.message || 'unknown'));
     } finally {
+      hideLoading();
       if (btn) { btn.textContent = 'Buy USDT with 0 fees'; btn.style.opacity = ''; }
     }
   }
@@ -3176,7 +3330,12 @@
     setText('ogTradeSideLabel', tradeLabel);
 
     // Screen 3
-    setText('tf-heading', 'Please use ' + payment + ' to transfer funds');
+    setText('tf-heading', 'Transfer via ' + payment);
+    setText('tf-order-no', orderNo);
+    setText('tf-price', price);
+    setText('tf-quantity', qty);
+    setText('tf-order-time', orderTime);
+    setText('cn-payment-method', payment);
     setText('tf-trading-amount', fiat);
     setText('tf-payment-method', payment);
     setText('tf-recipient-name', (o.sellerPaymentDetails && o.sellerPaymentDetails.accountName) || sellerName);
@@ -3200,9 +3359,9 @@
           btn.addEventListener('click', function() {
             var ov = document.createElement('div');
             ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:9999;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;';
-            ov.innerHTML = '<img src="'+qrUrl+'" style="max-width:280px;max-height:280px;border-radius:12px;border:2px solid #00b8d4;"/>'
+            ov.innerHTML = '<img src="'+qrUrl+'" style="max-width:280px;max-height:280px;border-radius:12px;border:2px solid #f7a600;"/>'
               +'<p style="color:#fff;font-size:14px;margin:0;font-weight:600;">Scan to pay</p>'
-              +'<button style="background:#00b8d4;color:#000;border:none;border-radius:8px;padding:10px 28px;font-weight:700;cursor:pointer;font-size:14px;">Close</button>';
+              +'<button style="background:#f7a600;color:#000;border:none;border-radius:8px;padding:10px 28px;font-weight:700;cursor:pointer;font-size:14px;">Close</button>';
             ov.querySelector('button').addEventListener('click', function(){ ov.remove(); });
             ov.addEventListener('click', function(e){ if(e.target===ov) ov.remove(); });
             document.body.appendChild(ov);
@@ -3662,10 +3821,18 @@
     if (chatMessagesEl) chatMessagesEl.innerHTML = '';
     pollNewMessages();
     rememberOrdersFocus('pending', 'dispute');
-    showToast(message || 'Appeal submitted. Redirecting to dispute orders...');
+    showToast(message || 'Appeal submitted. Opening support chat...');
+    // as in the app, the team also hears about the appeal in the support chat
+    var orderRef = currentOrder.reference || currentOrder.id;
     _appealRedirectTimer = setTimeout(function() {
-      returnToOrdersScreen('pending', 'dispute');
+      openSupportChat('P2P appeal', 'P2P appeal filed for order ' + orderRef + '. Please review it.');
     }, 1100);
+  }
+
+  // Opens /support/chat, which sends the message to the team and shows their replies there.
+  function openSupportChat(topic, message) {
+    try { sessionStorage.setItem('bx_support_entry', JSON.stringify({ topic: topic, message: message, at: Date.now() })); } catch (_) {}
+    window.location.assign('/support/chat');
   }
 
   function _resetAppealDraft() {
@@ -3790,24 +3957,8 @@
 
       if (isCompleted) {
         // Completed orders → support ticket (cannot be disputed)
-        var res = await fetch('/api/support/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({
-            topic: type,
-            message: '[Order #' + (currentOrder.reference || currentOrder.id) + '] ' + reason,
-            name: '',
-            email: ''
-          })
-        });
-        var data = await res.json().catch(function() { return {}; });
-        if (res.ok) {
-          _setAppealModalOpen(false);
-          showToast('Inquiry submitted. Our support team will review and contact you.');
-        } else {
-          showToast(data.message || 'Failed to submit inquiry. Try again.');
-        }
+        _setAppealModalOpen(false);
+        openSupportChat(type, '[Order #' + (currentOrder.reference || currentOrder.id) + '] ' + reason);
       } else {
         // Active orders → proper dispute
         var res = await fetch('/api/p2p/orders/' + currentOrder.id + '/status', {
@@ -3824,7 +3975,7 @@
         var data = await res.json().catch(function() { return {}; });
         if (res.ok && data.order) {
           _setAppealModalOpen(false);
-          _finalizeAppealState(data.order, 'Appeal submitted. Redirecting to dispute orders...');
+          _finalizeAppealState(data.order, 'Appeal submitted. Opening support chat...');
         } else {
           showToast(data.message || 'Failed to file appeal. Try again.');
         }
@@ -4004,6 +4155,7 @@
   }
 
   var _lastKnownStatus = '';
+  var _knownTags = {}; // order id -> the tag of the copy last received
   function startChatPoll() {
     stopChatPoll();
     _lastKnownStatus = currentOrder ? currentOrder.status : '';
@@ -4014,10 +4166,13 @@
       pollNewMessages();
       // Also check if order status changed (e.g. buyer paid, seller released)
       if (!currentOrder || !currentOrder.id) return;
-      fetch('/api/p2p/orders/' + currentOrder.id, { credentials: 'include' })
+      var watched = currentOrder.id;
+      fetch('/api/p2p/orders/' + watched + '?known=' + encodeURIComponent(_knownTags[watched] || ''), { credentials: 'include' })
         .then(function(r) { return r.ok ? r.json() : null; })
         .then(function(data) {
           if (!data) return;
+          if (data.tag) _knownTags[watched] = data.tag;
+          if (data.unchanged) return;
           var order = data.order || data;
           if (order.status && order.status !== _lastKnownStatus) {
             _lastKnownStatus = order.status;
@@ -4115,11 +4270,11 @@
       el.style.cssText = 'display:flex;justify-content:flex-end;margin-bottom:12px;flex-direction:column;align-items:flex-end;padding:0 16px;';
       if (hasImage) {
         el.innerHTML = '<img src="' + escHtml(msg.imageUrl || msg.imageBase64) + '" style="max-width:200px;border-radius:10px 0 10px 10px;display:block;" />' +
-          (timeStr ? '<div style="font-size:11px;color:#555;margin-top:3px;">' + timeStr + '</div>' : '');
+          (timeStr ? '<div class="msg-own-time" style="font-size:11px;color:#555;margin-top:3px;">' + timeStr + '</div>' : '');
       } else {
-        el.innerHTML = '<div style="background:#F68F15;color:#000;border-radius:10px 0 10px 10px;padding:10px 14px;font-size:14px;max-width:240px;">' +
+        el.innerHTML = '<div class="msg-own" style="background:#F68F15;color:#000;border-radius:10px 0 10px 10px;padding:10px 14px;font-size:14px;max-width:240px;">' +
           escHtml(msg.text || '') + '</div>' +
-          (timeStr ? '<div style="font-size:11px;color:#555;margin-top:3px;">' + timeStr + '</div>' : '');
+          (timeStr ? '<div class="msg-own-time" style="font-size:11px;color:#555;margin-top:3px;">' + timeStr + '</div>' : '');
       }
     } else {
       var counterName = currentOrder
@@ -4392,7 +4547,7 @@
       });
       if (res.ok) {
         var data = await res.json();
-        _finalizeAppealState(data.order, 'Appeal submitted. Redirecting to dispute orders...');
+        _finalizeAppealState(data.order, 'Appeal submitted. Opening support chat...');
       } else {
         var err = await res.json().catch(function() { return {}; });
         showToast(err.message || 'Could not raise dispute. Try again.');
@@ -4644,7 +4799,9 @@
     var t = document.getElementById('toast');
     t.textContent = msg;
     t.classList.add('show');
-    setTimeout(function() { t.classList.remove('show'); }, 2500);
+    // longer messages stay long enough to be read
+    clearTimeout(t._hide);
+    t._hide = setTimeout(function() { t.classList.remove('show'); }, Math.max(2500, String(msg).length * 60));
   }
 
   function setText(id, value) {
@@ -4677,5 +4834,6 @@
     return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 </script>
-<script src="js/app.js?v=20260820a" defer></script></body>
+<script src="/bx/order-flow.js?v=20261201o"></script>
+<script src="js/app.js?v=20261202a" defer></script></body>
 </html>

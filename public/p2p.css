@@ -1306,6 +1306,19 @@ body.p2p-kyc-open { overflow: hidden; }
   margin-bottom: 2rem;
 }
 
+/* Desktop /p2p-classic#post and #ads: the Post Ad panel takes the page. */
+@media (min-width: 769px) {
+  body.p2p-ads-open .p2p-main-wrap > :not(#ads) {
+    display: none !important;
+  }
+
+  body.p2p-ads-open #ads {
+    display: block !important;
+    max-width: 760px;
+    margin: 2rem auto;
+  }
+}
+
 .p2p-orders-head {
   display: flex;
   align-items: center;
@@ -1549,7 +1562,7 @@ body.p2p-kyc-open { overflow: hidden; }
 .my-ad-asset { font-size: 0.85rem; font-weight: 700; color: #fff; }
 .my-ad-status { font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 20px; }
 .my-ad-status.active { background: rgba(246,143,21,0.12); color: #F68F15; }
-.my-ad-status.paused { background: rgba(168,255,62,0.12); color: #F68F15; }
+.my-ad-status.paused { background: rgba(247,166,0,0.12); color: #F68F15; }
 .my-ad-price { font-size: 1.1rem; font-weight: 800; color: #fff; margin: 0.1rem 0; }
 .my-ad-cur { font-size: 0.75rem; color: #6b7690; font-weight: 500; }
 .my-ad-row { display: flex; justify-content: space-between; font-size: 0.76rem; color: #8a97ae; }
@@ -1557,7 +1570,7 @@ body.p2p-kyc-open { overflow: hidden; }
 .my-ad-actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
 .my-ad-btn { flex: 1; height: 30px; border: none; border-radius: 6px; font-size: 0.75rem; font-weight: 700; cursor: pointer; font-family: 'Manrope', sans-serif; -webkit-tap-highlight-color: transparent; }
 .my-ad-edit { background: rgba(246,143,21,0.15); color: #F68F15; }
-.my-ad-pause { background: rgba(168,255,62,0.12); color: #F68F15; }
+.my-ad-pause { background: rgba(247,166,0,0.12); color: #F68F15; }
 .my-ad-delete { background: rgba(246,70,93,0.12); color: #f6465d; }
 
 /* Edit Ad Modal */

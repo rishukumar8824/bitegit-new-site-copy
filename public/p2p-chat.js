@@ -277,7 +277,7 @@ function toEpoch(value) {
 function normalizeServerMessage(raw, optimistic = false) {
   const payload = decodeChatPayload(raw?.text || '');
   const explicitType = raw?.messageType === 'image' || raw?.messageType === 'text' ? raw.messageType : '';
-  const explicitImageUrl = sanitizeImageUrl(raw?.imageUrl || '');
+  const explicitImageUrl = sanitizeImageUrl(raw?.imageUrl || raw?.imageBase64 || '');
   const explicitClientId = String(raw?.clientId || '').trim();
   const explicitText = String(raw?.text || '').trim();
   const messageType = explicitType || payload.messageType;

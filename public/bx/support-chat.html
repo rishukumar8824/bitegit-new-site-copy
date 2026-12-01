@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>Support Chat | Bitcovex</title>
+<link rel="icon" href="/images/bitcovex-logo.png?v=20261128">
+<link rel="stylesheet" href="/bx/bx.css?v=20261201">
+<link rel="stylesheet" href="/bx/support.css?v=20261201">
+<script src="/bx/bx.js?v=20261201"></script>
+</head>
+<body class="sp sp-chatting" data-page="support-chat">
+<div class="sp-site"><header id="hd" class="hd"></header></div>
+
+<main class="sp-chat" id="chat">
+  <!-- first visit: Bitco AI's welcome page -->
+  <section class="sp-intro hidden" id="intro">
+    <div class="sp-bar"><button type="button" class="sp-icon" data-back aria-label="Back"></button></div>
+    <div class="sp-intro-body">
+      <div class="sp-intro-mark"><span id="introMark"></span><b>Bitco AI</b></div>
+      <h1>Need a hand?</h1>
+      <p>Ask Bitco AI your question. It answers from our help articles, and you can reach our team at any time.</p>
+      <div class="sp-intro-chips" id="introChips"></div>
+      <textarea id="introText" maxlength="500" placeholder="Type your question..." aria-label="Your question"></textarea>
+      <button type="button" class="sp-button sp-big" id="introGo">Continue</button>
+      <small>By continuing you agree to our <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></small>
+    </div>
+  </section>
+
+  <section class="sp-talk hidden" id="talk">
+    <div class="sp-bar">
+      <button type="button" class="sp-icon" data-back aria-label="Back"></button>
+      <b class="sp-title" id="title">Bitco AI</b>
+      <div class="sp-right" id="tools"></div>
+    </div>
+    <button type="button" class="sp-history hidden" id="historyRow"></button>
+
+    <div class="sp-home hidden" id="home">
+      <h1>What can I help you with?</h1>
+      <div class="sp-home-help" id="homeHelp">
+        <div class="sp-head"><h2>Support</h2><a href="/help">View all →</a></div>
+        <div class="sp-tiles" id="homeTiles"></div>
+      </div>
+      <div class="sp-home-examples hidden" id="homeExamples"></div>
+      <div class="sp-switch" id="homeSwitch"></div>
+    </div>
+    <div class="sp-list hidden" id="list" aria-live="polite"></div>
+
+    <div class="sp-pending hidden" id="pending"><img id="pendingImage" alt=""><span id="pendingText">Photo ready</span><button type="button" class="sp-icon" id="pendingRemove" aria-label="Remove photo"></button></div>
+
+    <form class="sp-assist hidden" id="assistForm" novalidate>
+      <div class="sp-assist-box">
+        <textarea id="assistText" rows="2" maxlength="1500" placeholder="Ask Bitco AI..." aria-label="Ask Bitco AI"></textarea>
+        <button type="button" class="sp-attach" data-attach aria-label="Attach photo"></button>
+        <button type="submit" class="sp-round" id="assistSend" aria-label="Send"></button>
+      </div>
+      <small>Bitco AI answers from our help articles and can be wrong.</small>
+    </form>
+    <form class="sp-live hidden" id="liveForm" novalidate>
+      <div class="sp-live-box">
+        <input id="liveText" type="text" maxlength="1500" autocomplete="off" placeholder="Type a message" aria-label="Your message">
+        <button type="button" data-attach aria-label="Attach photo"></button>
+      </div>
+      <button type="submit" class="sp-round" id="liveSend" aria-label="Send"></button>
+    </form>
+    <input type="file" id="photo" accept="image/*" class="hidden">
+  </section>
+</main>
+
+<script src="/bx/support-data.js?v=20261201"></script>
+<script src="/bx/support-ui.js?v=20261201"></script>
+<script src="/bx/support-chat.js?v=20261201"></script>
+</body>
+</html>

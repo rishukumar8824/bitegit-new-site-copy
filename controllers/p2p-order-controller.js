@@ -1,3 +1,4 @@
+const { pickSellerPaymentDetails } = require('../lib/p2p-payment-details');
 const { buildP2POrderDocument, toOrderResponse } = require('../models/P2POrder');
 const { makeSeedUserId } = require('../lib/wallet-service');
 
@@ -120,7 +121,7 @@ function createP2POrderController({ repos, walletService, orderTtlMs = 15 * 60 *
 
       // Up to 2 active/disputed orders at once — a dispute stuck on one order
       // shouldn't stop the user placing another.
-      const myActive = await repos.listMyActiveOrders(req.p2pUser.id);
+      const [myActive, offer] = await Promise.all([repos.listMyActiveOrders(req.p2pUser.id), repos.getOfferById(adId)]);
       const activeOrders = myActive.filter(o => ['CREATED', 'PENDING', 'PAYMENT_SENT', 'PAID', 'DISPUTED'].includes(o.status));
       if (activeOrders.length >= 2) {
         const disputed = activeOrders.some(o => o.status === 'DISPUTED');
@@ -130,7 +131,6 @@ function createP2POrderController({ repos, walletService, orderTtlMs = 15 * 60 *
         return res.status(409).json({ success: false, message: msg, code: 'ACTIVE_ORDER_EXISTS' });
       }
 
-      const offer = await repos.getOfferById(adId);
       if (!offer) {
         return res.status(404).json({ success: false, message: 'Ad not found.' });
       }
@@ -185,7 +185,8 @@ function createP2POrderController({ repos, walletService, orderTtlMs = 15 * 60 *
 
       const availableAmount = normalizeOfferAvailableAmount(offer);
       if (cryptoAmount > availableAmount) {
-        return res.status(400).json({ success: false, message: 'Insufficient ad liquidity.' });
+        const most = Math.floor(availableAmount * 10000) / 10000;
+        return res.status(400).json({ success: false, message: `Only ${most} USDT is available on this ad. Enter ${most} USDT or less.` });
       }
 
       const owner = resolveOfferOwner(offer);
@@ -207,10 +208,13 @@ function createP2POrderController({ repos, walletService, orderTtlMs = 15 * 60 *
         return res.status(400).json({ success: false, message: 'Selected payment method is not available for this ad.' });
       }
 
-      // Fetch seller's QR code for the selected payment method
+      // Fetch seller's QR code and the account the buyer has to pay for the selected method.
+      // The account is stored on the order, so later edits cannot change where this order pays to.
       let sellerQrCode = '';
+      let sellerPaymentDetails = null;
       try {
         const sellerPms = await repos.listPaymentMethods(seller.id);
+        sellerPaymentDetails = pickSellerPaymentDetails(sellerPms, paymentMethod);
         const matchingPm = sellerPms.find(function(pm) {
           return (pm.nickname || pm.type || '').toLowerCase() === paymentMethod.toLowerCase();
         });
@@ -267,6 +271,7 @@ function createP2POrderController({ repos, walletService, orderTtlMs = 15 * 60 *
       });
 
       if (sellerQrCode) orderDoc.sellerQrCode = sellerQrCode;
+      if (sellerPaymentDetails) orderDoc.sellerPaymentDetails = sellerPaymentDetails;
       if (offer.remark) orderDoc.sellerTerms = offer.remark;
       const savedOrder = await walletService.createEscrowOrder(orderDoc);
 

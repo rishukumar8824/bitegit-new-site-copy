@@ -1,12 +1,30 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
+    <meta charset="UTF-8" /><script src="/theme-light.js?v=20261130c" data-cfasync="false"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#000000" />
+    <script>
+      // This app now only holds screens (Post Ad, profile, payment methods, support). The ad
+      // list is /p2p, so a visit that asks for no screen goes there before anything is drawn.
+      (function () {
+        if (!/^#(profile[\w-]*|support[\w-]*|post|ads|orders|deposit|withdraw)$/.test(location.hash)) {
+          var side = /[?&]side=sell\b/.test(location.search) ? '?side=sell' : '';
+          location.replace('/p2p' + side);
+        }
+      })();
+      // Orders have their own page. Old #orders links go there before anything is drawn.
+      (function () {
+        function toOrders() { if (location.hash === '#orders') location.replace('/p2p-order-history'); }
+        toOrders();
+        window.addEventListener('hashchange', toOrders);
+      })();
+    </script>
     <title>BITCOVEX P2P | Buy &amp; Sell Crypto</title>
     <link rel="stylesheet" href="/mobile-nav.css?v=20260702m" />
-    <link rel="stylesheet" href="/p2p.css?v=20260913q" />
+    <link rel="stylesheet" href="/p2p.css?v=20261130a" />
+    <!-- The old ad list that sat behind the screens is never shown. -->
+    <style>.p2p-main-wrap > :not(#ads) { display: none !important; }</style>
   </head>
   <body class="p2p-page p2p-theme-dark has-mobile-nav" data-mobile-tab="p2p" style="visibility:hidden;">
 
@@ -16,12 +34,33 @@
     </div>
     <style>@keyframes _apl_spin{to{transform:rotate(360deg)}} body{visibility:hidden!important;} body.app-ready{visibility:visible!important;}</style>
     <script>
+      // The loader matches the site theme, so a bright page does not flash black.
+      (function () {
+        var dark = false;
+        try { dark = localStorage.getItem('bitcovex_theme_mode') === 'dark'; } catch (_) {}
+        if (dark) return;
+        var l = document.getElementById('appInitLoader');
+        l.style.setProperty('background', '#fff', 'important');
+        l.firstElementChild.style.borderColor = '#eee';
+        l.firstElementChild.style.borderTopColor = '#F68F15';
+      })();
+    </script>
+    <script>
       // Show body immediately to avoid blank screen during CSS parse
       (function() {
-        document.addEventListener('DOMContentLoaded', function() {
+        // On phones, keep the loader until p2p.js has the requested screen ready.
+        var hold = /^#(post|ads|orders|profile)$/.test(location.hash) && window.matchMedia('(max-width: 768px)').matches;
+        var shown = false;
+        window.__p2pReveal = function() {
+          if (shown || !document.body) return;
+          shown = true;
           document.body.classList.add('app-ready');
           var l = document.getElementById('appInitLoader');
           if (l) { l.style.transition = 'opacity 0.15s'; l.style.opacity = '0'; setTimeout(function() { if (l.parentNode) l.parentNode.removeChild(l); }, 160); }
+        };
+        if (hold) setTimeout(window.__p2pReveal, 8000);
+        document.addEventListener('DOMContentLoaded', function() {
+          if (!hold) window.__p2pReveal();
         });
       })();
     </script>
@@ -31,7 +70,7 @@
       <div class="p2p-header-inner">
         <div class="p2p-brand-wrap">
           <a href="/" class="p2p-brand" style="display:flex;align-items:center;text-decoration:none;">
-            <img src="/images/bitcovex-logo.png" alt="Bitcovex" width="34" height="34" style="display:block;object-fit:contain;flex-shrink:0;border-radius:8px;"/>
+            <img src="/images/bitcovex-logo.png?v=20261128" alt="Bitcovex" width="34" height="34" style="display:block;object-fit:contain;flex-shrink:0;border-radius:8px;"/>
           </a>
         </div>
         <nav class="p2p-main-nav" aria-label="Primary navigation">
@@ -296,7 +335,7 @@
       <section id="ads" class="p2p-panel p2p-ads-panel">
         <div class="p2p-panel-head">
           <h2>Post Advertisement</h2>
-          <p>Any logged-in user can create buy/sell ads.</p>
+          <p>Approved merchants can post one buy ad and one sell ad.</p>
         </div>
         <form id="adCreateForm" class="p2p-ad-form">
           <div class="p2p-ad-grid">
@@ -499,13 +538,13 @@
 
       <!-- Pending sub-tabs: In progress | Under dispute -->
       <div id="pendingSubTabs" style="display:flex;gap:8px;padding:10px 16px;flex-shrink:0;">
-        <button id="ordSubInprogress" data-ord-sub="inprogress" style="padding:6px 14px;border-radius:20px;background:#fff;border:none;color:#000;font-size:13px;font-weight:600;cursor:pointer;touch-action:manipulation;">In progress</button>
+        <button id="ordSubInprogress" data-ord-sub="inprogress" style="padding:6px 14px;border-radius:20px;background:#f7a600;border:none;color:#000;font-size:13px;font-weight:600;cursor:pointer;touch-action:manipulation;">In progress</button>
         <button id="ordSubDispute" data-ord-sub="dispute" style="padding:6px 14px;border-radius:20px;background:rgba(255,255,255,0.08);border:none;color:rgba(255,255,255,0.6);font-size:13px;cursor:pointer;touch-action:manipulation;">Under dispute</button>
       </div>
 
       <!-- Ended sub-tabs: Completed | Canceled -->
       <div id="endedSubTabs" style="display:none;gap:8px;padding:10px 16px;flex-shrink:0;">
-        <button id="ordSubCompleted" data-ord-sub="completed" style="padding:6px 14px;border-radius:20px;background:#fff;border:none;color:#000;font-size:13px;font-weight:600;cursor:pointer;touch-action:manipulation;">Completed</button>
+        <button id="ordSubCompleted" data-ord-sub="completed" style="padding:6px 14px;border-radius:20px;background:#f7a600;border:none;color:#000;font-size:13px;font-weight:600;cursor:pointer;touch-action:manipulation;">Completed</button>
         <button id="ordSubCanceled" data-ord-sub="canceled" style="padding:6px 14px;border-radius:20px;background:rgba(255,255,255,0.08);border:none;color:rgba(255,255,255,0.6);font-size:13px;cursor:pointer;touch-action:manipulation;">Canceled</button>
       </div>
 
@@ -882,7 +921,7 @@
               <div class="sp-faq-items">
                 <div class="sp-faq-item"><strong>How do I deposit USDT?</strong><p>Go to Wallet → Deposit → select USDT → choose a network (TRC20 recommended for low fees) → copy your unique deposit address and send from your external wallet.</p></div>
                 <div class="sp-faq-item"><strong>How long do deposits take?</strong><p>TRC20/BEP20 deposits confirm in ~3–5 minutes. ERC20 may take 10–30 minutes depending on network congestion. Do NOT send via a wrong network — funds may be lost.</p></div>
-                <div class="sp-faq-item"><strong>What are the withdrawal fees?</strong><p>TRC20: 1 USDT | BEP20: 1 USDT | ERC20: 5 USDT | MORPH: 1 USDT. Fees are deducted from the sent amount. Minimum withdrawal is 10 USDT.</p></div>
+                <div class="sp-faq-item"><strong>What are the withdrawal fees?</strong><p>TRC20: 1 USDT | BEP20: 0 USDT | ERC20: 2 USDT | MORPH: 1 USDT. Fees are deducted from the sent amount. Minimum withdrawal is 10 USDT.</p></div>
                 <div class="sp-faq-item"><strong>My deposit hasn't arrived — what should I do?</strong><p>Check the transaction on a blockchain explorer using your TXID. If confirmed on-chain but not credited after 1 hour, contact support with your TXID and screenshot.</p></div>
                 <div class="sp-faq-item"><strong>Can I cancel a withdrawal?</strong><p>Withdrawals in "Pending" status can be reviewed by support. Once "Processing" or "Completed", cancellation is not possible.</p></div>
               </div>
@@ -1561,7 +1600,8 @@
       <button class="asset-chip active" data-asset="USDT" type="button">USDT</button>
     </div>
 
-    <script src="/p2p.js?v=20261128a"></script>
+    <script src="/bx/captcha.js?v=20261201b"></script>
+    <script src="/p2p.js?v=20261201"></script>
     <script>
     // Mobile tab switching
     (function() {
@@ -1575,6 +1615,7 @@
       const mobileNav = document.querySelector('.p2p-mobile-bottom-nav');
 
       function showScreen(name) {
+        if (name === 'orders') { location.assign('/p2p-order-history'); return; }
         if (!mainWrap) return;
         mainWrap.style.display = name === 'p2p' ? '' : 'none';
         if (ordersScreen) ordersScreen.classList.toggle('hidden', name !== 'orders');
@@ -2976,7 +3017,7 @@ function closeMerchantBadgeSheet() {
   document.body.style.overflow = '';
 }
 </script>
-<script src="js/app.js?v=20260820a" defer></script>
+<script src="js/app.js?v=20261202a" defer></script>
 <script>
 (function(){
   // Payment filter dropdown

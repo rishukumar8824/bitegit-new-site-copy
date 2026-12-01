@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Help Center | Bitcovex</title>
+<link rel="icon" href="/images/bitcovex-logo.png?v=20261128">
+<link rel="stylesheet" href="/bx/bx.css?v=20261201">
+<link rel="stylesheet" href="/bx/support.css?v=20261201">
+<script src="/bx/bx.js?v=20261201"></script>
+</head>
+<body class="sp sp-help" data-page="help">
+<div class="sp-site"><header id="hd" class="hd"></header></div>
+
+<div class="sp-top">
+  <button type="button" class="sp-icon" id="back" aria-label="Back"></button>
+  <b class="sp-title">Bitcovex Help Center</b>
+  <button type="button" class="sp-icon sp-right" id="again" aria-label="Start over"></button>
+</div>
+
+<div id="home">
+  <div class="sp-hero">
+    <h1>Bitcovex Help Center</h1>
+    <p>How can we help?</p>
+    <label class="sp-search"><span id="glass"></span><input id="search" type="search" autocomplete="off" placeholder="Search help articles" aria-label="Search help articles"></label>
+  </div>
+  <main class="sp-main">
+    <div id="found" class="hidden"><div class="sp-card" id="foundList"></div></div>
+    <div id="browse">
+      <div class="sp-head sp-head-help"><h2>Quick actions</h2><a class="sp-pill" href="/support/chat">Contact our team →</a></div>
+      <div class="sp-card"><h3>Your account</h3><div id="account"></div></div>
+      <div id="lists"></div>
+      <h2 class="sp-label">Topics</h2>
+      <div id="topics"></div>
+    </div>
+  </main>
+</div>
+
+<main class="sp-main sp-article hidden" id="article">
+  <p class="sp-section" id="section"></p>
+  <h1 id="question"></h1>
+  <p class="sp-answer" id="answer"></p>
+  <a class="sp-orange sp-more" href="/support/chat">Still need help? Chat with our team →</a>
+</main>
+
+<div class="sp-site"><div class="fill"></div><footer id="foot" class="foot"></footer></div>
+<script src="/bx/support-data.js?v=20261201"></script>
+<script src="/bx/support-ui.js?v=20261201"></script>
+<script src="/bx/help.js?v=20261201"></script>
+</body>
+</html>

@@ -47,6 +47,7 @@ const viewLoaders = {
   overview: loadOverview,
   kyc: loadKyc,
   users: loadUsers,
+  appusers: loadAppUsers,
   wallet: loadWallet,
   spot: loadSpot,
   p2p: loadP2P,
@@ -72,6 +73,7 @@ const PAGE_TITLES = {
   overview: 'Overview',
   kyc: 'KYC Management',
   users: 'User Management',
+  appusers: 'App Users',
   wallet: 'Wallet Management',
   spot: 'Spot Trading',
   p2p: 'P2P Control',
@@ -654,7 +656,9 @@ async function loadKyc() {
   }).join('');
 }
 
+let kycViewRequest = 0; // answers for a user the admin has already left are ignored
 async function viewKycDocuments(userId) {
+  const viewId = ++kycViewRequest;
   const modal = document.getElementById('kycDocModal');
   const aadhaarContainer = document.getElementById('kycDocAadhaarContainer');
   const aadhaarBackContainer = document.getElementById('kycDocAadhaarBackContainer');
@@ -682,10 +686,20 @@ async function viewKycDocuments(userId) {
   try {
     // Fetch KYC documents metadata
     const data = await apiRequest(`/users/${encodeURIComponent(userId)}/kyc/documents`);
-    // Also fetch user profile for name/email/dob/address
-    const userPayload = await apiRequest(`/users/${encodeURIComponent(userId)}`).catch(() => ({}));
-    const user = userPayload.user || userPayload || {};
+    // The user profile is slower to load, so it fills in after the documents are on screen.
     const kyc  = data || {};
+    if (viewId !== kycViewRequest) return;
+    const user = {};
+    const profile = apiRequest(`/users/${encodeURIComponent(userId)}`).catch(() => ({}));
+    profile.then((payload) => {
+      if (viewId !== kycViewRequest) return;
+      const u = payload.user || payload || {};
+      const fill = (id, value) => { const el = document.getElementById(id); if (el && value && el.textContent === '—') el.textContent = value; };
+      fill('kycInfoName', u.fullName); fill('kycInfoEmail', u.email); fill('kycInfoDob', u.dob);
+      fill('kycInfoAddress', u.address);
+    });
+    // a re-submitted document must not show the copy the browser kept from last time
+    const imageUrl = (type) => `/api/admin/users/${encodeURIComponent(userId)}/kyc/image/${type}?v=${encodeURIComponent(kyc.submittedAt || '')}`;
 
     document.getElementById('kycDocModalMeta').textContent = `User: ${userId} • Submitted: ${formatDate(kyc.submittedAt)}`;
     document.getElementById('kycInfoName').textContent    = kyc.fullName  || user.fullName  || '—';
@@ -707,21 +721,21 @@ async function viewKycDocuments(userId) {
 
     if (kyc.hasAadhaarFront) {
       // Use binary endpoint if available; fall back to base64 from documents response
-      const src = kyc.aadhaarFront || `/api/admin/users/${encodeURIComponent(userId)}/kyc/image/aadhaar`;
+      const src = kyc.aadhaarFront || imageUrl('aadhaar');
       aadhaarContainer.innerHTML = `<img src="${src}" alt="Aadhaar Front" style="${imgStyle}" onerror="this.parentElement.innerHTML='<div style=\\'padding:16px;text-align:center;color:var(--red);font-size:12px;\\'>Image failed to load</div>'" />`;
     } else {
       aadhaarContainer.innerHTML = noImg('Aadhaar Front');
     }
 
     if (kyc.hasAadhaarBack) {
-      const src = kyc.aadhaarBack || `/api/admin/users/${encodeURIComponent(userId)}/kyc/image/aadhaar-back`;
+      const src = kyc.aadhaarBack || imageUrl('aadhaar-back');
       aadhaarBackContainer.innerHTML = `<img src="${src}" alt="Aadhaar Back" style="${imgStyle}" onerror="this.parentElement.innerHTML='<div style=\\'padding:16px;text-align:center;color:var(--red);font-size:12px;\\'>Image failed to load</div>'" />`;
     } else {
       aadhaarBackContainer.innerHTML = noImg('Aadhaar Back');
     }
 
     if (kyc.hasSelfie || kyc.selfie) {
-      const src = kyc.selfie || `/api/admin/users/${encodeURIComponent(userId)}/kyc/image/selfie`;
+      const src = kyc.selfie || imageUrl('selfie');
       selfieContainer.innerHTML = `<img src="${src}" alt="Selfie" style="${imgStyle}" onerror="this.parentElement.innerHTML='<div style=\\'padding:16px;text-align:center;color:var(--red);font-size:12px;\\'>Image failed to load</div>'" />`;
     } else {
       selfieContainer.innerHTML = noImg('Selfie');
@@ -754,6 +768,15 @@ async function viewKycDocuments(userId) {
       const front = aadhaarContainer.previousElementSibling; if (front) front.textContent = lbl + ' Front';
       const back = aadhaarBackContainer.previousElementSibling; if (back) back.textContent = lbl + ' Back';
     }
+
+    // any document opens full size in a new tab
+    [aadhaarContainer, aadhaarBackContainer, selfieContainer].forEach((box) => {
+      const img = box.querySelector('img');
+      if (!img) return;
+      img.style.cursor = 'zoom-in';
+      img.title = 'Open full size';
+      img.addEventListener('click', () => window.open(img.src, '_blank', 'noopener'));
+    });
 
     renderKycAddressPanel(userId, kyc);
 
@@ -859,22 +882,54 @@ async function loadUsers(options = {}) {
   adminShowLoadMoreBtn(state.users.length, Number(payload.total || 0));
 
   // Render table immediately — merchant badges load async after
-  renderUsersTable(state.users, {});
+  renderUsersTable(state.users, _userBadges);
 
-  // Then fetch merchant badges in background and update cells
-  state.users.forEach(async (user) => {
-    try {
-      const r = await fetch(`/api/admin/users/${encodeURIComponent(user.userId)}/merchant-badge`, { credentials: 'include' });
-      const d = await r.json();
-      const badge = (d.status === 'approved' && d.badge) ? d.badge : null;
-      const cell = document.getElementById(`mbadge-${user.userId}`);
-      if (cell) {
-        cell.innerHTML = badge
-          ? `<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;background:${BADGE_COLORS[badge]}22;color:${BADGE_COLORS[badge]};border:1px solid ${BADGE_COLORS[badge]}55;white-space:nowrap;">${BADGE_ICONS[badge]}</span>`
-          : `<span style="font-size:11px;color:var(--text-2);">—</span>`;
-      }
-    } catch (_) {}
-  });
+  // Then fill in the merchant badges: one request for the whole table
+  loadUserBadges(state.users);
+  loadUserAppMarks(state.users);
+}
+
+let _userAppMarks = {};
+function appMarks(userId) {
+  const mark = _userAppMarks[userId];
+  if (!mark) return '';
+  const pill = (title, text, rgb) => `<span title="${escapeHtml(title)}" style="font-size:9px;font-weight:700;padding:1px 6px;border-radius:8px;margin-left:5px;background:rgba(${rgb},0.15);color:rgb(${rgb});white-space:nowrap;">${text}</span>`;
+  return (mark.lastSeenAt ? pill(`Last seen in the app ${formatDate(mark.lastSeenAt)}`, '📱 App', '0,184,212') : '')
+    + (mark.downloadedAt ? pill(`Downloaded the app ${formatDate(mark.downloadedAt)}`, '📥 APK', '34,197,94') : '');
+}
+
+async function loadUserAppMarks(users) {
+  try {
+    for (let from = 0; from < users.length; from += 200) {
+      const part = users.slice(from, from + 200);
+      const data = await apiRequest(`/app-badges?ids=${part.map((u) => encodeURIComponent(u.userId)).join(',')}`);
+      part.forEach((user) => {
+        _userAppMarks[user.userId] = data.badges?.[user.userId] || null;
+        const cell = document.getElementById(`appmark-${user.userId}`);
+        if (cell) cell.innerHTML = appMarks(user.userId);
+      });
+    }
+  } catch (_) {}
+}
+
+let _userBadges = {}; // kept so a refresh redraws the table with them already in place
+async function loadUserBadges(users) {
+  try {
+    for (let from = 0; from < users.length; from += 200) {
+      const part = users.slice(from, from + 200);
+      const data = await apiRequest(`/merchant-badges?ids=${part.map((u) => encodeURIComponent(u.userId)).join(',')}`);
+      part.forEach((user) => {
+        const badge = data.badges?.[user.userId] || null;
+        _userBadges[user.userId] = badge;
+        const cell = document.getElementById(`mbadge-${user.userId}`);
+        if (cell) {
+          cell.innerHTML = badge
+            ? `<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;background:${BADGE_COLORS[badge]}22;color:${BADGE_COLORS[badge]};border:1px solid ${BADGE_COLORS[badge]}55;white-space:nowrap;">${BADGE_ICONS[badge]}</span>`
+            : `<span style="font-size:11px;color:var(--text-2);">—</span>`;
+        }
+      });
+    }
+  } catch (_) {}
 }
 
 function isUserOnline(lastActiveAt, isMerchant) {
@@ -911,7 +966,7 @@ function renderUsersTable(users, merchantMap) {
     return `
     <tr class="user-row" data-profile-id="${user.userId}" style="cursor:pointer;transition:background 0.15s;" title="Click to view full profile">
       <td class="admin-td" style="font-family:monospace;font-size:11px;color:var(--accent);">${user.userId}</td>
-      <td class="admin-td" style="font-weight:500;">${onlineDot}${user.email}<br><span style="font-size:10px;color:var(--text-2);">${onlineLabel}</span></td>
+      <td class="admin-td" style="font-weight:500;">${onlineDot}${user.email}<span id="appmark-${user.userId}">${appMarks(user.userId)}</span><br><span style="font-size:10px;color:var(--text-2);">${onlineLabel}</span></td>
       <td class="admin-td">${statusBadge(user.role)}</td>
       <td class="admin-td">${statusBadge(user.status)}</td>
       <td class="admin-td">${statusBadge(user.kycStatus)}</td>
@@ -931,6 +986,71 @@ function renderUsersTable(users, merchantMap) {
     </tr>`;
   }).join('');
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// App users: who downloaded the Android app and who is using it
+// ─────────────────────────────────────────────────────────────────────────────
+
+let _appUsers = [];
+async function loadAppUsers() {
+  const data = await apiRequest('/app-users');
+  _appUsers = Array.isArray(data.users) ? data.users : [];
+  const downloads = data.downloads || {};
+  const accounts = data.accounts || {};
+  renderCards('appUsersCards', [
+    { icon: '📱', label: 'Accounts seen in the app', value: accounts.usingApp || 0 },
+    { icon: '🟢', label: 'Active in 24 hours', value: accounts.active24h || 0, meta: `7 days: ${accounts.active7d || 0} · 30 days: ${accounts.active30d || 0}` },
+    { icon: '📥', label: 'App downloads recorded', value: downloads.total || 0, meta: `Last 7 days: ${downloads.last7Days || 0}` },
+    { icon: '👤', label: 'Downloads with a known account', value: downloads.signedIn || 0, meta: `Not signed in (count only): ${downloads.notSignedIn || 0}` }
+  ]);
+  document.getElementById('appUsersNote').textContent = (data.recordingSince
+    ? `Downloads are recorded from ${formatDate(data.recordingSince)}. Earlier downloads were not recorded. `
+    : 'No download has been recorded yet. Earlier downloads were not recorded. ')
+    + 'A download is tied to an account only when the website was signed in. A download is the file being fetched, not proof it was installed. '
+    + '"Last seen" comes from app activity, an app sign-in or the app registering for notifications, whichever is newest. '
+    + 'Version and phone appear once the account uses a build that reports them.';
+  renderAppUsers();
+  const body = document.getElementById('appDownloadsBody');
+  const recent = Array.isArray(downloads.recent) ? downloads.recent : [];
+  body.innerHTML = recent.length
+    ? recent.map((d) => `<tr>
+        <td class="admin-td">${formatDate(d.at)}</td>
+        <td class="admin-td">${d.userId ? appUserLink(d) : '<span style="color:var(--text-2);">Not signed in</span>'}</td>
+        <td class="admin-td">${escapeHtml(d.device || '-')}</td>
+        <td class="admin-td">${escapeHtml(d.file || '-')}</td>
+      </tr>`).join('')
+    : '<tr><td class="admin-td" colspan="4" style="text-align:center;color:var(--text-2);padding:24px;">No downloads recorded yet.</td></tr>';
+}
+
+function appUserLink(u) {
+  return `<a href="#" data-app-user="${escapeHtml(u.userId)}" style="color:var(--accent);">${escapeHtml(u.email || u.userId)}</a>`;
+}
+
+function renderAppUsers() {
+  const search = String(document.getElementById('appUsersSearch')?.value || '').trim().toLowerCase();
+  const rows = _appUsers.filter((u) => !search || `${u.email} ${u.userId}`.toLowerCase().includes(search));
+  const dash = '<span style="color:var(--text-2);">—</span>';
+  document.getElementById('appUsersBody').innerHTML = rows.length
+    ? rows.map((u) => `<tr>
+        <td class="admin-td">${appUserLink(u)}</td>
+        <td class="admin-td">${u.lastSeenAt ? `${formatDate(u.lastSeenAt)}<br><span style="font-size:10px;color:var(--text-2);">${escapeHtml(formatLastSeen(u.lastSeenAt))} · ${escapeHtml(u.lastSeenFrom)}</span>` : '<span style="color:var(--text-2);">Not seen in the app</span>'}</td>
+        <td class="admin-td">${u.appVersion ? escapeHtml(u.appVersion) : dash}</td>
+        <td class="admin-td">${u.device ? escapeHtml(u.device) + (u.osVersion ? `<br><span style="font-size:10px;color:var(--text-2);">Android ${escapeHtml(u.osVersion)}</span>` : '') : dash}</td>
+        <td class="admin-td">${u.appLogins ? `${u.appLogins}<br><span style="font-size:10px;color:var(--text-2);">last ${formatDate(u.lastAppLoginAt)}</span>` : dash}</td>
+        <td class="admin-td">${u.downloadedAt ? formatDate(u.downloadedAt) + (u.downloads > 1 ? ` (${u.downloads}×)` : '') : dash}</td>
+      </tr>`).join('')
+    : `<tr><td class="admin-td" colspan="6" style="text-align:center;color:var(--text-2);padding:24px;">${search ? 'No matching account.' : 'No app records yet.'}</td></tr>`;
+}
+
+document.addEventListener('input', (event) => {
+  if (event.target?.id === 'appUsersSearch') renderAppUsers();
+});
+document.addEventListener('click', (event) => {
+  const link = event.target.closest?.('[data-app-user]');
+  if (!link) return;
+  event.preventDefault();
+  openUserProfile(link.getAttribute('data-app-user'));
+});
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Wallet
@@ -1149,8 +1269,8 @@ async function loadSpot() {
 function buildDisputeMsgBubble(msg, buyerLabel, sellerLabel) {
   const rawSender = String(msg.senderRole || msg.role || msg.sender || '').toLowerCase();
   const text = escapeHtml(msg.text || msg.message || '');
-  const isImage = msg.messageType === 'image' || (!msg.text && msg.imageUrl);
-  const imageUrl = msg.imageUrl || '';
+  const isImage = msg.messageType === 'image' || Boolean(msg.imageBase64) || (!msg.text && msg.imageUrl);
+  const imageUrl = msg.imageUrl || msg.imageBase64 || '';
   const ts = msg.createdAt
     ? new Date(Number.isFinite(msg.createdAt) ? Number(msg.createdAt) : msg.createdAt)
         .toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' })
@@ -2929,11 +3049,11 @@ async function handleDepositAction(event) {
 
   try {
     setActionButtonLoading(button, true, decision === 'APPROVED' ? 'Approving...' : 'Rejecting...');
-    await apiRequest(`/wallet/deposits/${encodeURIComponent(depositId)}/review`, {
+    const result = await apiRequest(`/wallet/deposits/${encodeURIComponent(depositId)}/review`, {
       method: 'POST',
       body: JSON.stringify({ decision, reason })
     });
-    showMessage(`Deposit ${decision.toLowerCase()} successfully.`, 'success');
+    showMessage(result?.message || `Deposit ${decision.toLowerCase()} successfully.`, 'success');
     await loadWallet();
   } catch (error) {
     showMessage(error.message || 'Deposit action failed.', 'error');
@@ -4442,10 +4562,12 @@ async function init() {
     connectDepositSSE();
     connectKycSSE();
     // Poll support tickets every 15s for badge count sync
-    await pollSupportTickets();
-    await refreshWithdrawalNotifications({ silent: true });
-    // Populate KYC pending badge on load
-    loadKyc().catch(() => {});
+    await Promise.all([
+      pollSupportTickets(),
+      refreshWithdrawalNotifications({ silent: true }),
+      // Populate KYC pending badge on load
+      loadKyc().catch(() => {})
+    ]);
     setInterval(pollSupportTickets, 15000);
     setInterval(() => refreshWithdrawalNotifications({ silent: true }), 15000);
 
@@ -5364,4 +5486,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
   const apikeyStatusFilter = document.getElementById('apikeyStatusFilter');
   if (apikeyStatusFilter) apikeyStatusFilter.addEventListener('change', function() { loadApiKeys(); });
+});
+
+// The dashboard's address has no trailing slash, so its sub-pages are linked from the full path.
+document.querySelectorAll('[data-admin-page]').forEach((link) => {
+  link.href = `${window.location.pathname.replace(/\/+$/, '')}/${link.dataset.adminPage}`;
 });

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Create Account | Bitcovex</title>
+<link rel="icon" href="/images/bitcovex-logo.png?v=20261128">
+<link rel="stylesheet" href="/bx/bx.css?v=20261129b">
+<script src="/bx/bx.js?v=20261201"></script>
+</head>
+<body data-page="signup">
+<div class="wrap">
+<header id="hd" class="hd"></header>
+<aside class="promo"><h2>Buy &amp; sell directly with Bitcovex P2P</h2><img src="/bx/logo.png" alt=""><ul><li><b>INR</b>Supported fiat</li><li><b>USDT</b>P2P asset</li><li><b>P2P</b>Trading</li></ul></aside>
+<div class="auth-title"><h1>Create Account</h1><a href="/login">⇋ Log In</a></div>
+<main class="auth">
+<form id="signupForm" novalidate>
+  <div id="step1">
+    <label class="label" for="email" style="font-size:14px">Email</label>
+    <div class="input"><input id="email" type="email" data-email-suggest autocomplete="email" placeholder="Email address"></div>
+    <label class="terms"><input type="checkbox" id="agree"><span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></span></label>
+  </div>
+  <div id="step2" class="hidden">
+    <p class="muted" style="margin-bottom:12px">Enter the 6-digit code sent to <b id="sentTo"></b></p>
+    <div class="input"><input id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="Verification code" aria-label="Verification code"><button type="button" id="resend">Resend</button></div>
+    <div class="input"><input id="password" type="password" autocomplete="new-password" placeholder="Password (at least 8 characters)" aria-label="Password"><button type="button" data-show="password">Show</button></div>
+    <button type="button" class="link" id="back">Change email</button>
+  </div>
+  <div class="msg" id="msg" role="alert"></div>
+  <button class="btn" id="goBtn">Create Account</button>
+</form>
+</main>
+<div class="fill"></div>
+<footer id="foot" class="foot"></footer>
+</div>
+<script src="/bx/email-suggest.js?v=20261128e"></script>
+<script src="/bx/captcha.js?v=20261201b"></script>
+<script src="/bx/auth.js?v=20261129"></script>
+</body>
+</html>

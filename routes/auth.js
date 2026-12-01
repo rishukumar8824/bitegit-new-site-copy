@@ -1,4 +1,5 @@
 const { getIpLocation } = require('../lib/geo-lookup');
+const { createOtpCode, consumeOtp, passwordResetSendGate, signupSendGate } = require('../lib/otp-guard');
 
 function normalizeIp(req) {
   // Use req.ip (trust-proxy-aware) — never read raw X-Forwarded-For directly
@@ -54,10 +55,6 @@ function isValidPassword(password) {
   return String(password || '').trim().length >= 6;
 }
 
-function createOtpCode() {
-  return String(Math.floor(100000 + Math.random() * 900000));
-}
-
 function isValidOtpCode(code) {
   return /^\d{6}$/.test(String(code || '').trim());
 }
@@ -88,17 +85,17 @@ function registerAuthRoutes(app, deps) {
 
   const registerLimiter = createIpRateLimiter({
     windowMs: 10 * 60 * 1000,
-    maxAttempts: 5
+    maxAttempts: 10
   });
 
   const signupOtpLimiter = createIpRateLimiter({
     windowMs: 10 * 60 * 1000,
-    maxAttempts: 5
+    maxAttempts: 10
   });
 
   const forgotOtpLimiter = createIpRateLimiter({
     windowMs: 10 * 60 * 1000,
-    maxAttempts: 5
+    maxAttempts: 10
   });
 
   const SIGNUP_OTP_PURPOSE = 'signup';
@@ -194,53 +191,35 @@ function registerAuthRoutes(app, deps) {
   }
 
   async function verifyOtp(contact, code, purpose) {
-    const otpState = await repos.getSignupOtp(contact, { purpose });
-    if (!otpState) {
-      return {
-        ok: false,
-        message: 'Verification code expired. Please request a new code.'
-      };
+    return consumeOtp(repos, contact, code, purpose);
+  }
+
+  // Applies the per-address send limit. Returns true when the request has already been answered.
+  async function answeredBySendGate(res, gate, email, purpose) {
+    const active = await repos.getSignupOtp(email, { purpose });
+    const hasActiveCode = Boolean(active) && new Date(active.expiresAt).getTime() > Date.now();
+    const verdict = gate(email, { hasActiveCode });
+    if (verdict.status === 'limit') {
+      res.setHeader('Retry-After', String(verdict.retryAfterSeconds));
+      res.status(429).json({
+        message: 'Too many codes requested for this email. Please try again later.',
+        retryAfterSeconds: verdict.retryAfterSeconds
+      });
+      return true;
     }
-
-    const expiresAtMs = new Date(otpState.expiresAt).getTime();
-    if (!Number.isFinite(expiresAtMs) || expiresAtMs < Date.now()) {
-      await repos.deleteSignupOtp(contact, { purpose });
-      return {
-        ok: false,
-        message: 'Verification code expired. Please request a new code.'
-      };
+    if (verdict.status === 'cooldown') {
+      res.json({
+        message: 'A code was sent a moment ago. Please check your email.',
+        delivery: 'email',
+        expiresInSeconds: Math.max(0, Math.floor((new Date(active.expiresAt).getTime() - Date.now()) / 1000))
+      });
+      return true;
     }
-
-    if (String(otpState.code || '').trim() !== String(code || '').trim()) {
-      const attempts = Number(otpState.attempts || 0) + 1;
-      if (attempts >= 5) {
-        await repos.deleteSignupOtp(contact, { purpose });
-        return {
-          ok: false,
-          message: 'Too many failed attempts. Request a new code.'
-        };
-      }
-
-      await repos.upsertSignupOtp(
-        contact,
-        {
-          ...otpState,
-          attempts,
-          expiresAt: expiresAtMs
-        },
-        { purpose }
-      );
-      return {
-        ok: false,
-        message: 'Invalid verification code.'
-      };
-    }
-
-    await repos.deleteSignupOtp(contact, { purpose });
-    return { ok: true };
+    return false;
   }
 
   app.post('/auth/signup/send-otp', signupOtpLimiter, async (req, res) => {
+    req._recordFailedAttempt(); // every send counts for this address range
     const email = createEmailFromInput(req.body?.email);
     const ipAddress = normalizeIp(req);
     if (!isValidEmail(email)) {
@@ -252,6 +231,8 @@ function registerAuthRoutes(app, deps) {
       if (existing) {
         return res.status(409).json({ message: 'Account already exists. Please login.' });
       }
+
+      if (await answeredBySendGate(res, signupSendGate, email, SIGNUP_OTP_PURPOSE)) return undefined;
 
       const result = await sendOtpEmail(email, SIGNUP_OTP_PURPOSE);
       if (result.error) {
@@ -278,6 +259,7 @@ function registerAuthRoutes(app, deps) {
   });
 
   app.post('/auth/forgot-password/send-otp', forgotOtpLimiter, async (req, res) => {
+    req._recordFailedAttempt(); // every send counts for this address range
     const email = createEmailFromInput(req.body?.email);
     const ipAddress = normalizeIp(req);
     if (!isValidEmail(email)) {
@@ -285,6 +267,9 @@ function registerAuthRoutes(app, deps) {
     }
 
     try {
+      // before the account lookup, so known and unknown addresses are limited alike
+      if (await answeredBySendGate(res, passwordResetSendGate, email, PASSWORD_RESET_OTP_PURPOSE)) return undefined;
+
       const existing = await repos.getP2PCredential(email);
       if (!existing) {
         return res.json({
@@ -480,6 +465,7 @@ function registerAuthRoutes(app, deps) {
           ipAddress,
           metadata: { reason: 'otp_verification_failed', email }
         });
+        req._recordFailedAttempt();
         return res.status(400).json({ message: otpResult.message });
       }
 
@@ -585,6 +571,7 @@ function registerAuthRoutes(app, deps) {
           ipAddress,
           metadata: { reason: 'otp_verification_failed', email }
         });
+        req._recordFailedAttempt();
         return res.status(400).json({ message: otpResult.message });
       }
 

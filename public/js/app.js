@@ -113,14 +113,14 @@
         #cvx-desktop-pairs { display: none !important; }
         [data-cvx-html-more] { display: none !important; }
       }
-      /* Hide Bitbase Zendesk chat widget */
+      /* Hide the Zendesk chat widget */
       #launcher, [data-slot="zendesk_launcher"], [data-slot="zendesk_launcher_container"] { display: none !important; }
       iframe[title="Button to launch messaging window"] { display: none !important; }
     `;
     document.head.appendChild(s);
   }
 
-  // ── 2. MOBILE APP BANNER (like Bitbase top banner) ────────────────────────
+  // ── 2. MOBILE APP BANNER (top banner) ────────────────────────
   function addMobileAppBanner() {
     if (document.getElementById('cvx-app-banner')) return;
     if (window.innerWidth > 767) return;
@@ -128,8 +128,8 @@
     banner.id = 'cvx-app-banner';
     banner.style.cssText = 'display:flex;align-items:center;padding:8px 12px;background:#1e2329;border-bottom:1px solid rgba(255,255,255,0.08);gap:10px;position:relative;z-index:9999;';
     banner.innerHTML = `
-      <div style="width:36px;height:36px;border-radius:8px;background:#F0B90B;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-        <svg width="20" height="24" viewBox="0 0 22 26" fill="none"><path d="M5.40038 0H0.73112C0.327217 0 0 0.326486 0 0.729486V6.91749C0 7.32049 0.327217 7.64697 0.73112 7.64697H6.1315V0.729486C6.1315 0.326486 5.80429 0 5.40038 0Z" fill="#fff"/><path d="M6.13151 7.64698V13.0353C6.13151 13.4383 6.45872 13.7648 6.86262 13.7648H12.2891C13.9821 13.7648 15.3546 15.1342 15.3546 16.8235C15.3546 18.5127 13.9821 19.8822 12.2891 19.8822H7.6641C6.81758 19.8822 6.1315 19.1977 6.13113 18.353V14.4939C6.13113 14.0909 5.80392 13.7644 5.40001 13.7644H0.73112C0.327217 13.7644 0 14.0909 0 14.4939V19.1523C0 19.5553 0.327217 19.8818 0.73112 19.8818H4.59854C5.44506 19.8818 6.13151 20.5667 6.13151 21.4114V25.2701C6.13151 25.6731 6.45872 25.9996 6.86262 25.9996H11.9235C17.2048 25.9996 21.4861 21.7278 21.4861 16.4584C21.4861 11.5919 17.532 7.64661 12.6546 7.64661H6.13151V7.64698Z" fill="#fff"/></svg>
+      <div style="width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <img src="/images/bitcovex-logo.png?v=20261128" alt="" style="width:36px;height:36px;border-radius:8px;">
       </div>
       <div style="flex:1;min-width:0;">
         <div style="font-weight:600;color:#fff;font-size:13px;line-height:1.3;">Bitcovex App</div>
@@ -181,7 +181,7 @@
       categoryBar.appendChild(cat);
     });
 
-    // Main tabs — no sub-tabs (match bitbase)
+    // Main tabs — no sub-tabs (reference layout)
     const TABS = ['Spot', 'Futures', 'TradFi', 'Volume Ranking >'];
     const tabBar = document.createElement('div');
     tabBar.style.cssText = 'display:flex;gap:0;padding:0 16px;overflow-x:auto;overflow-y:hidden;margin-bottom:0;border:none;outline:none;-webkit-overflow-scrolling:touch;width:100%;box-sizing:border-box;border-bottom:1px solid rgba(255,255,255,0.08);';
@@ -418,7 +418,7 @@
       return '$'+n.toFixed(6);
     };
 
-    // Update each row in-place — keep Bitbase HTML layout exactly as-is
+    // Update each row in-place — keep the page HTML layout exactly as-is
     dp.querySelectorAll('[style*="height: 64px"]').forEach(row => {
       // Identify coin by the /USDT quote slot
       const quoteEl = row.querySelector('[data-slot="quote"]');
@@ -446,21 +446,13 @@
   }
 
   // ── 5. GEM SVG ────────────────────────────────────────────────────────────
-  function makeGemSVG(w, h) {
-    const ns = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(ns, 'svg');
-    svg.setAttribute('viewBox', '0 0 22 26');
-    svg.setAttribute('width', w || '22'); svg.setAttribute('height', h || '26');
-    svg.setAttribute('fill', 'none');
-    svg.style.cssText = 'display:inline-block;vertical-align:middle;flex-shrink:0;';
-    const p1 = document.createElementNS(ns, 'path');
-    p1.setAttribute('d', 'M5.40038 0H0.73112C0.327217 0 0 0.326486 0 0.729486V6.91749C0 7.32049 0.327217 7.64697 0.73112 7.64697H6.1315V0.729486C6.1315 0.326486 5.80429 0 5.40038 0Z');
-    p1.setAttribute('fill', '#F68F15');
-    const p2 = document.createElementNS(ns, 'path');
-    p2.setAttribute('d', 'M6.13151 7.64698V13.0353C6.13151 13.4383 6.45872 13.7648 6.86262 13.7648H12.2891C13.9821 13.7648 15.3546 15.1342 15.3546 16.8235C15.3546 18.5127 13.9821 19.8822 12.2891 19.8822H7.6641C6.81758 19.8822 6.1315 19.1977 6.13113 18.353V14.4939C6.13113 14.0909 5.80392 13.7644 5.40001 13.7644H0.73112C0.327217 13.7644 0 14.0909 0 14.4939V19.1523C0 19.5553 0.327217 19.8818 0.73112 19.8818H4.59854C5.44506 19.8818 6.13151 20.5667 6.13151 21.4114V25.2701C6.13151 25.6731 6.45872 25.9996 6.86262 25.9996H11.9235C17.2048 25.9996 21.4861 21.7278 21.4861 16.4584C21.4861 11.5919 17.532 7.64661 12.6546 7.64661H6.13151V7.64698Z');
-    p2.setAttribute('fill', '#ffffff');
-    svg.appendChild(p1); svg.appendChild(p2);
-    return svg;
+  function makeGemSVG(w) {
+    const img = document.createElement('img');
+    img.src = '/images/bitcovex-logo.png?v=20261128';
+    img.alt = 'Bitcovex';
+    img.width = img.height = Number(w) || 26;
+    img.style.cssText = 'display:inline-block;vertical-align:middle;flex-shrink:0;border-radius:6px;';
+    return img;
   }
 
   // ── 6. HEADER LOGO ────────────────────────────────────────────────────────
@@ -476,7 +468,7 @@
     // (the scraped-page bug this exists to fix) — pages like p2p.html
     // already render a real <img> logo here and must be left alone, or
     // this would tear that out and replace it with the gem SVG.
-    const hasGem = logoLink.querySelector('svg[data-cvx-gem]');
+    const hasGem = logoLink.querySelector('[data-cvx-gem]');
     const hasWordmark = logoLink.querySelector('.cvx-wordmark');
     if (!hasGem && !hasWordmark) return;
     if (!hasGem) {
@@ -518,7 +510,8 @@
       // ── Top bar: logo + X ──
       const topBar = document.createElement('div');
       topBar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:14px 16px;flex-shrink:0;';
-      const logoEl = makeGemSVG('22', '26');
+      const logoEl = makeGemSVG('32');
+      logoEl.src = '/bx/logo.png'; // the bare mark: as large as in the new pages' headers
       logoEl.style.color = 'white';
       const closeBtn = document.createElement('button');
       closeBtn.innerHTML = `<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
@@ -598,6 +591,19 @@
       });
       panel.appendChild(navScroll);
 
+      // ── Light / dark switch (pages that load theme-light.js) ──
+      if (window.CVXTheme) {
+        const isDark = window.CVXTheme.get() === 'dark';
+        const themeRow = document.createElement('button');
+        themeRow.type = 'button';
+        themeRow.setAttribute('role', 'switch');
+        themeRow.setAttribute('aria-checked', String(isDark));
+        themeRow.style.cssText = 'display:flex;width:100%;flex-shrink:0;align-items:center;justify-content:space-between;padding:15px 20px;color:#eaecef;font-size:16px;font-weight:500;background:none;border:none;border-top:1px solid rgba(255,255,255,0.07);font-family:inherit;cursor:pointer;';
+        themeRow.innerHTML = '<span>Dark Theme</span><span style="width:36px;height:20px;border-radius:20px;position:relative;background:' + (isDark ? '#ff9c2e' : '#8b9096') + ';"><span style="position:absolute;top:3px;left:' + (isDark ? '19px' : '3px') + ';width:14px;height:14px;border-radius:50%;background:#fff;" data-theme-aware></span></span>';
+        themeRow.addEventListener('click', () => window.CVXTheme.set(isDark ? 'light' : 'dark'));
+        panel.appendChild(themeRow);
+      }
+
       // ── APP Download bottom button ──
       const appBtn = document.createElement('a');
       appBtn.href = '#';
@@ -624,6 +630,10 @@
     const heroLink = heroImg.closest('a') || heroImg.parentElement;
     const heroWrap = heroImg.closest('div.md\\:hidden') || heroLink.parentElement;
     if (!heroWrap || !heroLink) return;
+
+    const depositScript = document.createElement('script');
+    depositScript.src = '/bx/deposit-sheet.js?v=20261128g';
+    document.head.appendChild(depositScript);
 
     const marker = document.createElement('span');
     marker.id = 'cvx-loggedin-done';
@@ -654,7 +664,8 @@
     if (authBtns) {
       authBtns.innerHTML = '';
       const depositBtn = document.createElement('a');
-      depositBtn.href = '/wallet';
+      depositBtn.href = '/wallet?page=deposit';
+      depositBtn.setAttribute('data-deposit', '');
       depositBtn.textContent = 'Deposit';
       depositBtn.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;height:27px;padding:0 14px;border-radius:14px;background:#F68F15;color:#000;font-weight:700;font-size:12.5px;text-decoration:none;white-space:nowrap;';
       authBtns.appendChild(depositBtn);
@@ -675,10 +686,10 @@
         <a href="/wallet" style="position:absolute;left:0;top:0;width:100%;height:68.7%;"></a>
         <div style="position:absolute;left:3%;top:33%;width:24%;height:19%;background:#000;"></div>
         <a href="/wallet" id="cvxHomeBalanceValue" style="position:absolute;left:4%;top:34.5%;display:flex;align-items:baseline;gap:6px;color:#fff;font-weight:700;font-size:min(7vw,32px);text-decoration:none;white-space:nowrap;line-height:1;">&nbsp;</a>
-        <a href="/wallet" style="position:absolute;right:4%;top:36.6%;transform:translateY(-50%);display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 18px;border-radius:17px;background:#F68F15;color:#000;font-weight:700;font-size:13px;text-decoration:none;white-space:nowrap;">Add Funds</a>
+        <a href="/wallet?page=deposit" data-deposit style="position:absolute;right:4%;top:36.6%;transform:translateY(-50%);display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 18px;border-radius:17px;background:#F68F15;color:#000;font-weight:700;font-size:13px;text-decoration:none;white-space:nowrap;">Add Funds</a>
         <a href="/p2p.html" style="position:absolute;left:0%;top:68.7%;width:21.8%;height:29.9%;"></a>
         <a href="/p2p.html" style="position:absolute;left:21.8%;top:68.7%;width:18.8%;height:29.9%;"></a>
-        <a href="/wallet?page=deposit" style="position:absolute;left:40.6%;top:68.7%;width:18.8%;height:29.9%;"></a>
+        <a href="/wallet?page=deposit" data-deposit style="position:absolute;left:40.6%;top:68.7%;width:18.8%;height:29.9%;"></a>
         <a href="/p2p.html?side=sell" style="position:absolute;left:59.4%;top:68.7%;width:18.8%;height:29.9%;"></a>
         <a href="/wallet?page=withdraw" style="position:absolute;left:78.2%;top:68.7%;width:21.8%;height:29.9%;"></a>
       </div>
@@ -1010,7 +1021,7 @@
       '<div style="display:flex;align-items:center;gap:10px;min-width:0;">' +
         '<div style="width:36px;height:36px;border-radius:9px;flex-shrink:0;overflow:hidden;' +
           'border:1px solid rgba(255,255,255,0.6);box-sizing:border-box;">' +
-          '<img src="/cdn/brand/logo.png" alt="" style="width:100%;height:100%;object-fit:cover;display:block;" />' +
+          '<img src="/cdn/brand/logo.png?v=20261128" alt="" style="width:100%;height:100%;object-fit:cover;display:block;" />' +
         '</div>' +
         '<div style="min-width:0;">' +
           '<div style="color:#fff;font-weight:700;font-size:14px;">Bitcovex App</div>' +
@@ -1190,7 +1201,7 @@
       // Desktop: replace shield_v2.webp (dark/invisible) with shield_mobile.jpg (silver, visible)
       const desktopShield = document.querySelector('img[src*="shield_v2"]');
       if (desktopShield) {
-        desktopShield.src = '/cdn/imgs/index-web/home/shield_mobile.jpg';
+        desktopShield.src = '/cdn/imgs/index-web/home/shield_mobile.jpg?v=bx1';
         desktopShield.style.cssText = 'opacity:1!important;width:100%;height:auto;border-radius:8px;';
         // Also fix the aspect-square container that clips it
         const container = desktopShield.closest('[class*="aspect-square"]');
@@ -1247,7 +1258,7 @@
       wrap.style.cssText = 'width:100%;display:flex;justify-content:center;padding:12px 0 8px;';
       const img = document.createElement('img');
       img.id = 'cvx-mobile-shield';
-      img.src = '/cdn/imgs/index-web/home/shield_mobile.jpg';
+      img.src = '/cdn/imgs/index-web/home/shield_mobile.jpg?v=bx1';
       img.alt = 'Security Shield';
       img.style.cssText = 'display:block!important;width:220px;height:auto;border-radius:6px;';
       wrap.appendChild(img);
@@ -1274,7 +1285,7 @@
     document.body.appendChild(marker);
   }
 
-  // ── 16a. FOOTER ACCORDION (mobile — like Bitbase) ────────────────────────
+  // ── 16a. FOOTER ACCORDION (mobile) ────────────────────────
   function fixFooterAccordion() {
     if (document.getElementById('cvx-footer-accordion')) return;
     if (window.innerWidth > 767) return;
@@ -1496,7 +1507,7 @@
     const onTrade = /trade\.html/.test(location.href);
     if (!onTrade) return;
 
-    // ── Patch desktop TradingView widget (from trade.js) to use Bitbase colors ──
+    // ── Patch desktop TradingView widget (from trade.js) to use the site colors ──
     (function patchDesktopTV() {
       if (window._cvxTVPatched) return;
       window._cvxTVPatched = true;
@@ -2015,7 +2026,8 @@
     fixHeaderLogo(); addHamburger(); addEarthVideo(); wirePairsTabs();
     fixFooter(); fixSecuritySection(); fixSecurityText(); autoSlideCarousel();
     fixAppSection(); hideBrokenElements(); applyLoggedInHomeUI();
-    wireTopNav(); wireWordmarks(); injectAppDownloadBanner();
+    wireTopNav(); wireWordmarks();
+    // injectAppDownloadBanner(); — off while there is no app file to download
     wireFAQ(); applyHomeHeroContent();
     // Build pairs section immediately (shows skeleton rows if no cache)
     buildMobileMarket();

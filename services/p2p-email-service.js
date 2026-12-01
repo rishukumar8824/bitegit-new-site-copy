@@ -149,7 +149,7 @@ function createP2PEmailService() {
 <tr><td style="padding:22px 28px;text-align:center;background:#000000 !important;" bgcolor="#000000">
   <table cellpadding="0" cellspacing="0" style="margin:0 auto;"><tr>
     <td style="padding-right:2px;vertical-align:middle;">
-      <img src="https://${BRAND_DOMAIN}/cdn/brand/logo.png" width="22" height="22" alt="${BRAND_NAME}" style="display:block;border:0;border-radius:5px;"/>
+      <img src="https://${BRAND_DOMAIN}/cdn/brand/logo.png?v=20261128" width="22" height="22" alt="${BRAND_NAME}" style="display:block;border:0;border-radius:5px;"/>
     </td>
     <td style="font-size:19px;font-weight:700;color:#ffffff !important;letter-spacing:0.2px;vertical-align:middle;">${BRAND_NAME.charAt(0) + BRAND_NAME.slice(1).toLowerCase()}</td>
   </tr></table>

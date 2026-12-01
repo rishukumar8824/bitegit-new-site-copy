@@ -1332,6 +1332,13 @@ function setAdCreateMeta(text, type = '') {
   }
 }
 
+// Buyers cannot take a sell ad while the wallet cannot cover its minimum order.
+function myAdHiddenNote(offer) {
+  if (!offer.hiddenFromBuyers) return '';
+  return '<div class="my-ad-hidden" style="margin:8px 0;color:#ef454a;font-size:12px;font-weight:600;">Buyers see this ad as Unavailable: add at least ' +
+    Number(offer.usdtNeeded || 0) + ' USDT to your wallet.</div>';
+}
+
 function renderMyAds(offers = []) {
   if (!myAdsList) return;
   if (!offers.length) {
@@ -1358,6 +1365,7 @@ function renderMyAds(offers = []) {
         <div class="my-ad-row"><span>Available</span><span>${formatNumber(offer.available || offer.availableAmount || 0)} ${escapeHtml(offer.asset || 'USDT')}</span></div>
         <div class="my-ad-row"><span>Limits</span><span>₹${formatNumber(offer.minLimit || 0)} ~ ₹${formatNumber(offer.maxLimit || 0)}</span></div>
         <div class="my-ad-row"><span>Payment</span><span>${escapeHtml(payments)}</span></div>
+        ${myAdHiddenNote(offer)}
         <div class="my-ad-actions">
           <button class="my-ad-btn my-ad-edit" onclick="openEditAdModal('${offer.id}')">Edit</button>
           <button class="my-ad-btn my-ad-pause" onclick="togglePauseAd('${offer.id}','${isPaused ? 'ACTIVE' : 'PAUSED'}')">${isPaused ? 'Resume' : 'Pause'}</button>
@@ -1433,7 +1441,8 @@ async function openEditAdModal(offerId) {
     }).join('');
   }
 
-  var totalVal = o.totalAmount || o.available || o.availableAmount || '';
+  // what is still for sale, not the amount the ad started with
+  var totalVal = o.availableAmount ?? o.available ?? '';
   var currentLocked = Number(o.escrowLockedAmount || o.availableAmount || o.available || 0);
   var availableBalance = 0;
   try {
@@ -1457,7 +1466,7 @@ async function openEditAdModal(offerId) {
       <div class="edit-ad-body">
         <label class="edit-ad-label">Price (INR per USDT)</label>
         <input id="eadPrice" type="number" inputmode="decimal" class="edit-ad-input" value="${o.price || ''}" placeholder="Enter price"/>
-        <label class="edit-ad-label">Total Amount (USDT)</label>
+        <label class="edit-ad-label">Amount available in this ad (USDT)</label>
         <input id="eadTotal" type="number" inputmode="decimal" class="edit-ad-input" value="${totalVal}" max="${maxTotal}" placeholder="e.g. 500"/>
         <p style="font-size:11px;color:#8a8f8f;margin:2px 0 0;">Max ${maxTotal.toFixed(2)} USDT (your available balance)</p>
         <label class="edit-ad-label">Min Limit (INR)</label>
@@ -1514,7 +1523,7 @@ async function submitEditAd(offerId) {
     return;
   }
   const body = { price, minLimit, maxLimit, payments, remark, releaseTime };
-  if (totalAmount) body.totalAmount = totalAmount;
+  if (totalAmount && totalAmount !== Number(totalInput.defaultValue)) { body.totalAmount = totalAmount; body.amountIsRemaining = true; }
   try {
     const res = await fetch(`/api/p2p/offers/${offerId}`, {
       method: 'PATCH',
@@ -1637,7 +1646,7 @@ function syncMobProfile() {
     emailChip.textContent = isEmailVerified ? '\u2713 Email' : 'Verify Email';
     emailChip.style.cssText = isEmailVerified
       ? 'background:rgba(22,199,132,.15);border-color:rgba(22,199,132,.4);color:#16c784;cursor:default;'
-      : 'background:rgba(168,255,62,.1);border-color:rgba(168,255,62,.3);color:#a8ff3e;cursor:pointer;';
+      : 'background:rgba(247,166,0,.1);border-color:rgba(247,166,0,.3);color:#f7a600;cursor:pointer;';
   }
   var chips = s.querySelectorAll('.mob-verify-chip');
   if (chips[2]) {
@@ -1831,7 +1840,7 @@ async function loadProfilePanel(options = {}) {
       kycBadge.style.cssText = 'font-size:0.62rem;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(22,199,132,0.15);border:1px solid rgba(22,199,132,0.35);color:#16c784;margin-left:6px;';
     } else if (currentKycStatus === 'PENDING_REVIEW') {
       kycBadge.textContent = 'Under Review';
-      kycBadge.style.cssText = 'font-size:0.62rem;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(168,255,62,0.12);border:1px solid rgba(168,255,62,0.3);color:#a8ff3e;margin-left:6px;';
+      kycBadge.style.cssText = 'font-size:0.62rem;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(247,166,0,0.12);border:1px solid rgba(247,166,0,0.3);color:#f7a600;margin-left:6px;';
     } else if (currentKycStatus === 'REJECTED') {
       kycBadge.textContent = 'Rejected';
       kycBadge.style.cssText = 'font-size:0.62rem;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(246,70,93,0.15);border:1px solid rgba(246,70,93,0.3);color:#f6465d;margin-left:6px;cursor:pointer;';
@@ -2990,6 +2999,13 @@ async function loginUser() {
       '<span style="width:14px;height:14px;border:2px solid rgba(0,0,0,0.3);border-top-color:#000;border-radius:50%;animation:ord-spin 0.7s linear infinite;display:inline-block;"></span>' +
       'Logging in…</span>';
   }
+  // the slide puzzle comes first; closing it stays on the form
+  const captchaToken = await window.bitcovexCaptcha().catch(() => null);
+  if (!captchaToken) {
+    _loginInFlight = false;
+    if (loginBtn) { loginBtn.disabled = false; loginBtn.innerHTML = origHtml; }
+    return;
+  }
   console.log('[loginUser] POST /api/p2p/login email=' + email);
 
   try {
@@ -3000,7 +3016,7 @@ async function loginUser() {
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
       signal: ctrl.signal,
-      body: JSON.stringify({ email, password })
+      body: JSON.stringify({ email, password, captchaToken })
     });
     clearTimeout(timer);
     console.log('[loginUser] response', response.status);
@@ -3492,14 +3508,7 @@ function _redirectToDisputeOrders() {
   if (typeof closeOrderModal === 'function') {
     closeOrderModal();
   }
-  if (typeof showMobScreen === 'function') {
-    showMobScreen('mobOrdersScreen');
-  }
-  setTimeout(function() {
-    switchOrdMain('pending');
-    switchOrdSub('dispute');
-    fetchOrdersSafe();
-  }, 60);
+  window.location.assign('/p2p-order-history?tab=appeal');
 }
 
 function _buildOffersCacheKey(params) {
@@ -4237,7 +4246,7 @@ function updateOrderUi(order) {
     timerLabel.style.color = '';
     if (isCreated && isBuyer)        { timerLabel.textContent = 'Pay before timer expires'; }
     else if (isCreated && isSeller)  { timerLabel.textContent = 'Waiting for buyer payment'; }
-    else if (isPaid && isSeller)     { timerLabel.textContent = 'Release payment to buyer'; timerLabel.style.color = '#a8ff3e'; }
+    else if (isPaid && isSeller)     { timerLabel.textContent = 'Release payment to buyer'; timerLabel.style.color = '#f7a600'; }
     else if (isPaid && isBuyer)      { timerLabel.textContent = 'Waiting for seller to release'; }
     else if (isDisputed)             { timerLabel.textContent = 'Appeal under review'; timerLabel.style.color = '#f6465d'; }
     else                             { timerLabel.textContent = ''; }
@@ -4265,7 +4274,7 @@ document.addEventListener('click', function(e) {
   if (!star) return;
   _selectedStars = parseInt(star.dataset.star);
   document.querySelectorAll('#ratingStars [data-star]').forEach(function(s){
-    s.style.color = parseInt(s.dataset.star) <= _selectedStars ? '#a8ff3e' : '#555';
+    s.style.color = parseInt(s.dataset.star) <= _selectedStars ? '#f7a600' : '#555';
   });
 });
 (function(){
@@ -4565,7 +4574,7 @@ function renderCounterpartyReputation(rep) {
   if (rep.completionRate != null) parts.push(rep.completionRate + '% completion');
   if (rep.avgStars != null) parts.push('★ ' + rep.avgStars);
   meta.textContent = parts.join('  ·  ');
-  meta.style.color = rep.onlineStatus === 'online' ? '#2ebd85' : rep.onlineStatus === 'away' ? '#a8ff3e' : 'rgba(255,255,255,0.4)';
+  meta.style.color = rep.onlineStatus === 'online' ? '#2ebd85' : rep.onlineStatus === 'away' ? '#f7a600' : 'rgba(255,255,255,0.4)';
 }
 
 function openOrder(order, opts) {
@@ -4823,7 +4832,7 @@ function renderMobileActiveOrders() {
         '<span class="status-pill ' + statusCls + '">' + statusTxt + '</span>' +
       '</div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem 1rem;font-size:0.87rem;margin-bottom:0.75rem;">' +
-        '<div><span style="color:rgba(255,255,255,0.45);">Type</span><br/><strong style="color:' + (sideLabel==='BUY'?'#16a34a':'#a8ff3e') + ';">' + sideLabel + ' ' + escapeHtml(order.asset || 'USDT') + '</strong></div>' +
+        '<div><span style="color:rgba(255,255,255,0.45);">Type</span><br/><strong style="color:' + (sideLabel==='BUY'?'#16a34a':'#f7a600') + ';">' + sideLabel + ' ' + escapeHtml(order.asset || 'USDT') + '</strong></div>' +
         '<div><span style="color:rgba(255,255,255,0.45);">Amount</span><br/><strong>' + amtLabel + '</strong></div>' +
         '<div><span style="color:rgba(255,255,255,0.45);">Price</span><br/><strong>₹' + formatNumber(order.price || 0) + '</strong></div>' +
         '<div><span style="color:rgba(255,255,255,0.45);">Payment</span><br/><strong>' + escapeHtml(order.paymentMethod || '--') + '</strong></div>' +
@@ -4883,7 +4892,7 @@ async function loadMobileOrderHistory() {
           '<span class="status-pill ' + statusCls + '">' + statusTxt + '</span>' +
         '</div>' +
         '<div style="display:flex;justify-content:space-between;font-size:0.87rem;">' +
-          '<span><strong style="color:' + (sideLabel==='BUY'?'#16a34a':'#a8ff3e') + ';">' + sideLabel + '</strong> ₹' + formatNumber(order.amountInr || 0) + '</span>' +
+          '<span><strong style="color:' + (sideLabel==='BUY'?'#16a34a':'#f7a600') + ';">' + sideLabel + '</strong> ₹' + formatNumber(order.amountInr || 0) + '</span>' +
           '<span style="color:rgba(255,255,255,0.4);">' + date + '</span>' +
         '</div>' +
       '</article>';
@@ -4918,8 +4927,8 @@ function switchMobileOrderTab(tab) {
   if (tabs) {
     tabs.querySelectorAll('[data-order-filter]').forEach(function(btn) {
       var isActive = btn.dataset.orderFilter === tab;
-      btn.style.color = isActive ? '#a8ff3e' : 'rgba(255,255,255,0.5)';
-      btn.style.borderBottom = isActive ? '2px solid #a8ff3e' : '2px solid transparent';
+      btn.style.color = isActive ? '#f7a600' : 'rgba(255,255,255,0.5)';
+      btn.style.borderBottom = isActive ? '2px solid #f7a600' : '2px solid transparent';
       btn.style.fontWeight = isActive ? '600' : '400';
     });
   }
@@ -4993,7 +5002,7 @@ function _ordCard(order) {
   var status = String(order.status || '').toUpperCase();
   var isEnded = ['RELEASED','COMPLETED','CANCELLED','CANCELED','EXPIRED'].indexOf(status) !== -1;
   var _statusLabel = { CREATED:'In Progress', PAYMENT_SENT:'Payment Sent', PAID:'Payment Sent', RELEASED:'Completed', COMPLETED:'Completed', CANCELLED:'Cancelled', CANCELED:'Cancelled', EXPIRED:'Expired', DISPUTED:'Disputed' }[status] || status;
-  var _statusColor = { CREATED:'#a8ff3e', PAYMENT_SENT:'#F68F15', PAID:'#F68F15', RELEASED:'#2ebd85', COMPLETED:'#2ebd85', CANCELLED:'rgba(255,255,255,0.35)', CANCELED:'rgba(255,255,255,0.35)', EXPIRED:'rgba(255,255,255,0.35)', DISPUTED:'#f6465d' }[status] || '#fff';
+  var _statusColor = { CREATED:'#f7a600', PAYMENT_SENT:'#F68F15', PAID:'#F68F15', RELEASED:'#2ebd85', COMPLETED:'#2ebd85', CANCELLED:'rgba(255,255,255,0.35)', CANCELED:'rgba(255,255,255,0.35)', EXPIRED:'rgba(255,255,255,0.35)', DISPUTED:'#f6465d' }[status] || '#fff';
   var statusBadge = '<span style="font-size:11px;font-weight:600;color:'+_statusColor+';">'+_statusLabel+'</span>';
   var chatBtn = '<a href="'+chatUrl+'" class="ord-open-link" data-order-id="'+rawIdAttr+'" data-open-chat="1" data-url="'+chatUrl+'" style="display:flex;align-items:center;gap:5px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:8px;padding:5px 12px;color:rgba(255,255,255,0.8);font-size:12px;text-decoration:none;-webkit-tap-highlight-color:rgba(246,143,21,0.15);">'+
     '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Chat</a>';
@@ -5061,7 +5070,7 @@ function _setOrdSubPill(activeId, inactiveIds) {
     var el = document.getElementById(id);
     if (!el) return;
     var isActive = id === activeId;
-    el.style.background = isActive ? '#fff' : 'rgba(255,255,255,0.08)';
+    el.style.background = isActive ? '#f7a600' : 'rgba(255,255,255,0.08)';
     el.style.color = isActive ? '#000' : 'rgba(255,255,255,0.6)';
     el.style.fontWeight = isActive ? '600' : '400';
   });
@@ -5096,12 +5105,12 @@ function switchOrdMain(tab) {
   var tabPend = document.getElementById('ordTabPending');
   var tabEnd = document.getElementById('ordTabEnded');
   if (tabPend) {
-    tabPend.style.borderBottomColor = tab === 'pending' ? '#a8ff3e' : 'transparent';
+    tabPend.style.borderBottomColor = tab === 'pending' ? '#f7a600' : 'transparent';
     tabPend.style.color = tab === 'pending' ? '#fff' : 'rgba(255,255,255,0.4)';
     tabPend.style.fontWeight = tab === 'pending' ? '700' : '500';
   }
   if (tabEnd) {
-    tabEnd.style.borderBottomColor = tab === 'ended' ? '#a8ff3e' : 'transparent';
+    tabEnd.style.borderBottomColor = tab === 'ended' ? '#f7a600' : 'transparent';
     tabEnd.style.color = tab === 'ended' ? '#fff' : 'rgba(255,255,255,0.4)';
     tabEnd.style.fontWeight = tab === 'ended' ? '700' : '500';
   }
@@ -5888,10 +5897,12 @@ if (refreshOffers) {
   if (sendResetCodeBtn) sendResetCodeBtn.addEventListener('click', async function() {
     var email = resetEmailInput ? resetEmailInput.value.trim() : '';
     if (!email) { if (forgotMsg) forgotMsg.textContent = 'Enter your email.'; return; }
+    var captchaToken = await window.bitcovexCaptcha().catch(function() { return null; });
+    if (!captchaToken) return;
     sendResetCodeBtn.disabled = true; sendResetCodeBtn.textContent = 'Sending...';
     if (forgotMsg) forgotMsg.textContent = '';
     try {
-      var res = await fetch('/api/p2p/forgot-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+      var res = await fetch('/api/p2p/forgot-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, captchaToken }) });
       var data = await res.json();
       if (forgotMsg) { forgotMsg.style.color = res.ok ? '#16c784' : '#f6465d'; forgotMsg.textContent = data.message || 'Code sent.'; }
       if (res.ok) { _resetEmail = email; showStep('reset'); if (resetMsg) resetMsg.textContent = ''; }
@@ -6985,6 +6996,8 @@ function closeDotMenu() {
   if (dd) dd.classList.remove('open');
 }
 function openP2PScreen(id) {
+  // the advertiser program and its application now have their own page
+  if (id === 'merchantScreen' || id === 'merchantApplyScreen') { window.location.href = '/merchant'; return; }
   var el = document.getElementById(id);
   if (!el) return;
   el.style.setProperty('display','flex','important');
@@ -7167,6 +7180,13 @@ function closeP2PScreen(id) {
   // only remove mob-screen-open if no other screen is open
   var any = document.querySelector('.mob-screen[style*="flex"]');
   if (!any) document.body.classList.remove('mob-screen-open');
+  var stillOpen = Array.prototype.some.call(document.querySelectorAll('.mob-screen'), function(screen) {
+    return screen.offsetHeight > 0 && getComputedStyle(screen).display !== 'none';
+  });
+  if (!stillOpen && window.location.pathname === '/p2p-classic' && isMobileViewport()) {
+    if (window.__p2pReveal) document.body.classList.remove('app-ready');
+    window.location.href = '/p2p';
+  }
 }
 // ── Merchant perks table ──
 (function buildPerksTable() {
@@ -7916,7 +7936,7 @@ function submitKycAdvance() {
         });
       }
       var badge = document.getElementById('kycStatusBadge');
-      if(badge){ badge.textContent='Under Review'; badge.style.cssText='font-size:0.62rem;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(168,255,62,0.12);border:1px solid rgba(168,255,62,0.3);color:#a8ff3e;margin-left:6px;'; }
+      if(badge){ badge.textContent='Under Review'; badge.style.cssText='font-size:0.62rem;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(247,166,0,0.12);border:1px solid rgba(247,166,0,0.3);color:#f7a600;margin-left:6px;'; }
       if(btn){ btn.textContent='Submitted for Review ✓'; }
       loadProfilePanel({ refreshWallet: true });
       setTimeout(function() {
@@ -8032,6 +8052,7 @@ function initMobPostAdScreen() {
           '<div class="mob-myad-price">₹' + (o.price || 0) + ' / USDT</div>' +
           '<div class="mob-myad-meta">Available: ' + (o.available || 0) + ' USDT &nbsp;|&nbsp; ' + (o.minLimit || 0) + '–' + (o.maxLimit || 0) + ' INR</div>' +
           (pmList ? '<div class="mob-myad-meta" style="color:rgba(255,255,255,0.45);font-size:11px;">💳 ' + pmList + '</div>' : '') +
+          myAdHiddenNote(o) +
           '<div class="mob-myad-actions">' +
             '<button class="mob-myad-btn edit" onclick="openMobEditAd(\'' + o.id + '\')">Edit</button>' +
             '<button class="mob-myad-btn" onclick="toggleMobAd(\'' + o.id + '\',\'' + (isActive ? 'PAUSED' : 'ACTIVE') + '\')">' + (isActive ? 'Pause' : 'Activate') + '</button>' +
@@ -8114,7 +8135,6 @@ window.toggleMobAd = async function(offerId, newStatus) {
       body: JSON.stringify({ status: newStatus })
     });
     if (!res.ok) { var d = await res.json(); throw new Error(d.message); }
-    _mobPostAdInited = false;
     initMobPostAdScreen();
   } catch(err) { alert(err.message || 'Failed to update ad.'); }
 };
@@ -8127,7 +8147,7 @@ window.deleteMobAd = async function(offerId) {
     // Switch to Create tab so the refreshed screen shows create form
     var createTab = document.querySelector('.mob-ptab[data-ptab="create"]');
     if (createTab) createTab.click();
-    _mobPostAdInited = false;
+    // Refreshes the list only; the form keeps its single submit handler.
     initMobPostAdScreen();
     loadOffers();
   } catch(err) { alert(err.message || 'Failed to delete ad.'); }
@@ -8170,6 +8190,19 @@ window.deleteMobAd = async function(offerId) {
   var _mobOpenedViaDeepLink = false;
 
   function showMobScreen(screenId) {
+    // Orders have their own page; the old orders screen inside this app is not shown.
+    if (screenId === 'mobOrdersScreen') {
+      if (window.location.hash === '#orders') window.location.replace('/p2p-order-history');
+      else window.location.assign('/p2p-order-history');
+      return;
+    }
+    // Support has its own pages; the old bot screens inside this app are not shown.
+    if (screenId === 'mobSupportScreen' || screenId === 'mobSupportChatScreen') {
+      var supportPage = screenId === 'mobSupportScreen' ? '/support' : '/support/chat';
+      if (window.location.hash === '#support') window.location.replace(supportPage);
+      else window.location.assign(supportPage);
+      return;
+    }
     var all = document.querySelectorAll('.mob-screen');
     all.forEach(function(s){ s.style.display = 'none'; s.classList.remove('mob-screen-visible'); });
     var el = document.getElementById(screenId);
@@ -8248,12 +8281,61 @@ window.deleteMobAd = async function(offerId) {
     else if (hash === 'profile-payment') { openPaymentMethodsScreen(); }
     else if (hash === 'profile-payment-add') { openPaymentMethodPickerScreen(); }
     else if (hash === 'orders') { _mobOpenedViaDeepLink = cameFromDeepLink; showMobScreen('mobOrdersScreen'); }
+    else if (hash === 'post' || hash === 'ads') { openAdsFromLink(hash, cameFromDeepLink); }
+    // /p2p-classic has no ad list of its own on phones: that is the /p2p page.
+    else if ((!hash || hash === 'p2p') && window.location.pathname === '/p2p-classic' && !window.location.search && isMobileViewport()) {
+      window.location.replace('/p2p');
+    }
     else if (hash === 'buy') { setTimeout(function(){ var t = document.querySelector('.gt-side-tab[data-side="buy"],.side-tab[data-side="buy"]'); if(t) t.click(); }, 200); }
     else if (hash === 'deposit') { _mobOpenedViaDeepLink = cameFromDeepLink; showMobScreen('mobProfileScreen'); setTimeout(function(){ loadProfilePanel && loadProfilePanel(); }, 300); }
     else if (hash === 'withdraw') { setTimeout(function(){ if(typeof openWithdrawModal==='function') openWithdrawModal(); }, 400); }
     else if (hash === 'support') { setTimeout(function(){ showMobScreen('mobSupportScreen'); }, 200); }
     else if (hash === 'transfer') { setTimeout(function(){ var t = document.querySelector('.gt-side-tab[data-side="buy"],.side-tab[data-side="buy"]'); if(t) t.click(); }, 200); }
+    // orders and profile slide in; show the page once they cover it
+    if (hash === 'orders' || hash === 'profile') setTimeout(revealPage, 400);
   })();
+
+  // /p2p-classic#post and #ads: go straight to the Post Ad screen (or log in first),
+  // keeping the ad list underneath out of sight while the account is checked.
+  async function openAdsFromLink(hash, cameFromDeepLink) {
+    if (!isMobileViewport()) {
+      try {
+        var meRes = await fetch('/api/p2p/me', { credentials: 'include', cache: 'no-store' });
+        var me = await meRes.json();
+        if (meRes.ok && !me.loggedIn) {
+          window.location.replace('/login?redirect=' + encodeURIComponent('/p2p-classic#' + hash));
+          return;
+        }
+        if (!currentUser && me.user) currentUser = normalizeCurrentUserPayload(me.user);
+      } catch (_) {}
+      document.body.classList.add('p2p-ads-open');
+      revealPage();
+      window.scrollTo(0, 0);
+      await loadMyAds();
+      if (hash === 'ads' && myAdsList) myAdsList.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    try {
+      var res = await fetch('/api/p2p/me', { credentials: 'include', cache: 'no-store' });
+      var data = await res.json();
+      if (res.ok && !data.loggedIn) {
+        window.location.replace('/login?redirect=' + encodeURIComponent('/p2p-classic#' + hash));
+        return;
+      }
+      if (!currentUser && data.user) currentUser = normalizeCurrentUserPayload(data.user);
+      _mobOpenedViaDeepLink = cameFromDeepLink;
+      await handlePostAdTabClick();
+      var myAds = document.querySelector('.mob-ptab[data-ptab="myads"]');
+      if (hash === 'ads' && myAds) myAds.click();
+    } catch (_) {
+      showMobScreen('mobPostAdScreen');
+    }
+    setTimeout(revealPage, 400);
+  }
+
+  function revealPage() {
+    if (window.__p2pReveal) window.__p2pReveal();
+  }
 
   // Unified click handler — nav tabs + back + KYC actions
   document.addEventListener('click', function(e) {
@@ -8269,6 +8351,7 @@ window.deleteMobAd = async function(offerId) {
       if (mob === 'profile') { showMobScreen('mobProfileScreen'); setTimeout(function(){ loadProfilePanel && loadProfilePanel(); refreshCurrentUserKyc && refreshCurrentUserKyc(); }, 200); }
       else if (mob === 'orders') showMobScreen('mobOrdersScreen');
       else if (mob === 'post') { handlePostAdTabClick(); }
+      else if (window.location.pathname === '/p2p-classic') window.location.href = '/p2p';
       else hideMobScreens();
       return;
     }
@@ -8281,6 +8364,8 @@ window.deleteMobAd = async function(offerId) {
       if (_mobOpenedViaDeepLink) {
         _mobOpenedViaDeepLink = false;
         history.back();
+      } else if (window.location.pathname === '/p2p-classic') {
+        window.location.href = '/p2p';
       } else {
         hideMobScreens();
       }

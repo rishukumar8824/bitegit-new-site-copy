@@ -17,6 +17,7 @@ let walletService;
 async function seedOffer(overrides = {}) {
   const offer = {
     id: overrides.id || 'ad_1',
+    type: 'SELL',
     status: 'ACTIVE',
     availableAmount: 100,
     available: 100,
@@ -24,7 +25,17 @@ async function seedOffer(overrides = {}) {
     ...overrides
   };
   await p2pOffers.insertOne(offer);
+  // An ad is only tradable while its owner really has that much locked.
+  await setSellerWallet(offer.availableAmount);
   return offer;
+}
+
+function setSellerWallet(locked) {
+  return wallets.updateOne(
+    { userId: 'usr_seller' },
+    { $set: { username: 'seller', availableBalance: 0, balance: 0, lockedBalance: locked, p2pLocked: locked } },
+    { upsert: true }
+  );
 }
 
 function baseOrderInput(overrides = {}) {
@@ -91,6 +102,50 @@ describe('createEscrowOrder', () => {
 
     const offer = await p2pOffers.findOne({ id: 'ad_1' });
     expect(offer.availableAmount).toBe(90);
+  });
+
+  test('refuses an order the seller does not hold enough USDT for', async () => {
+    await seedOffer({ availableAmount: 100, available: 100 });
+    await setSellerWallet(5);
+
+    await expect(
+      walletService.createEscrowOrder(baseOrderInput({ assetAmount: 10 }))
+    ).rejects.toThrow('has only 5 USDT available');
+
+    const offer = await p2pOffers.findOne({ id: 'ad_1' });
+    expect(offer.availableAmount).toBe(100);
+    expect(await p2pOrders.countDocuments({})).toBe(0);
+    const wallet = await wallets.findOne({ userId: 'usr_seller' });
+    expect(wallet.lockedBalance).toBe(5);
+  });
+
+  test('locks what is missing from the seller available balance', async () => {
+    await seedOffer({ availableAmount: 100, available: 100 });
+    await wallets.updateOne({ userId: 'usr_seller' }, { $set: { availableBalance: 20, balance: 20, lockedBalance: 4, p2pLocked: 4 } });
+
+    await walletService.createEscrowOrder(baseOrderInput({ assetAmount: 10 }));
+
+    const wallet = await wallets.findOne({ userId: 'usr_seller' });
+    expect(wallet.availableBalance).toBe(14);
+    expect(wallet.lockedBalance).toBe(10);
+  });
+
+  test('lets a buyer take exactly what the seller holds, and no more', async () => {
+    await seedOffer({ availableAmount: 100, available: 100 });
+    await wallets.updateOne({ userId: 'usr_seller' }, { $set: { availableBalance: 30, balance: 30, lockedBalance: 0, p2pLocked: 0 } });
+
+    await expect(
+      walletService.createEscrowOrder(baseOrderInput({ assetAmount: 31 }))
+    ).rejects.toThrow('Enter 30 USDT or less');
+    await walletService.createEscrowOrder(baseOrderInput({ assetAmount: 30 }));
+    await expect(
+      walletService.createEscrowOrder(baseOrderInput({ assetAmount: 1, buyerUserId: 'usr_buyer2' }))
+    ).rejects.toThrow('has no USDT available');
+
+    const wallet = await wallets.findOne({ userId: 'usr_seller' });
+    expect(wallet.availableBalance).toBe(0);
+    expect(wallet.lockedBalance).toBe(30);
+    expect(await p2pOrders.countDocuments({})).toBe(1);
   });
 
   test('rejects when the offer does not exist', async () => {
@@ -191,14 +246,7 @@ describe('releaseOrder', () => {
   async function createAndPaySeeded(assetAmount = 10) {
     await seedOffer({ availableAmount: 100, available: 100 });
     // Seller's escrow funds are locked when the ad was created — simulate that here.
-    await wallets.insertOne({
-      userId: 'usr_seller',
-      username: 'seller',
-      availableBalance: 0,
-      balance: 0,
-      lockedBalance: assetAmount,
-      p2pLocked: assetAmount
-    });
+    await setSellerWallet(assetAmount);
     const order = await walletService.createEscrowOrder(baseOrderInput({ assetAmount }));
     await walletService.markOrderPaid(order.id, { userId: 'usr_buyer', username: 'buyer' });
     return order;
@@ -287,14 +335,7 @@ describe('cancelOrder', () => {
 
   test('rejects cancelling an already-completed order', async () => {
     await seedOffer({ availableAmount: 100, available: 100 });
-    await wallets.insertOne({
-      userId: 'usr_seller',
-      username: 'seller',
-      availableBalance: 0,
-      balance: 0,
-      lockedBalance: 10,
-      p2pLocked: 10
-    });
+    await setSellerWallet(10);
     const order = await walletService.createEscrowOrder(baseOrderInput({ assetAmount: 10 }));
     await walletService.markOrderPaid(order.id, { userId: 'usr_buyer', username: 'buyer' });
     await walletService.releaseOrder(order.id, { userId: 'usr_seller', username: 'seller' });
@@ -332,14 +373,7 @@ describe('setOrderDisputed', () => {
 
   test('rejects disputing a completed order', async () => {
     await seedOffer({ availableAmount: 100, available: 100 });
-    await wallets.insertOne({
-      userId: 'usr_seller',
-      username: 'seller',
-      availableBalance: 0,
-      balance: 0,
-      lockedBalance: 10,
-      p2pLocked: 10
-    });
+    await setSellerWallet(10);
     const order = await walletService.createEscrowOrder(baseOrderInput({ assetAmount: 10 }));
     await walletService.markOrderPaid(order.id, { userId: 'usr_buyer', username: 'buyer' });
     await walletService.releaseOrder(order.id, { userId: 'usr_seller', username: 'seller' });

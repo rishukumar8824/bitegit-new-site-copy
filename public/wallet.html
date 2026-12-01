@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"/>
+  <meta charset="UTF-8"/><script src="/theme-light.js?v=20261130c" data-cfasync="false"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
   <meta name="theme-color" content="#000000"/>
   <title>Wallet — Bitcovex</title>
@@ -229,13 +229,13 @@
       </button>
     </div>
     <div class="ov-bal-row">
-      <span class="ov-bal-amount" id="balVal">0.00</span>
+      <span class="ov-bal-amount" id="balVal">--</span>
       <span class="ov-bal-unit" id="balUnit" onclick="ovOpenPicker()">
         USDT
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
       </span>
     </div>
-    <div class="ov-bal-btc" id="balSub">≈$0.00</div>
+    <div class="ov-bal-btc" id="balSub">Loading balance…</div>
     <div class="ov-pnl-row">
       Today's P&L <span class="pnl-val" style="color:#fff">+$0.00(+0.00%)</span>
       <span class="ov-pnl-arrow">›</span>
@@ -244,7 +244,7 @@
 
   <!-- Action Buttons — changes per tab -->
   <div id="ovActionBtns" style="display:flex;gap:.6rem;padding:.9rem 1rem 1rem;background:#000">
-    <button onclick="showScreen('screenDeposit')" style="flex:1;padding:.7rem .5rem;background:#F0A429;border:none;border-radius:50px;font-size:.88rem;font-weight:700;color:#000;cursor:pointer;font-family:inherit">Deposit</button>
+    <button onclick="openDeposit()" style="flex:1;padding:.7rem .5rem;background:#F0A429;border:none;border-radius:50px;font-size:.88rem;font-weight:700;color:#000;cursor:pointer;font-family:inherit">Deposit</button>
     <button onclick="showScreen('screenWithdraw')" style="flex:1;padding:.7rem .5rem;background:#1e2026;border:none;border-radius:50px;font-size:.88rem;font-weight:700;color:#fff;cursor:pointer;font-family:inherit">Withdraw</button>
     <button onclick="showScreen('screenTransfer')" style="flex:1;padding:.7rem .5rem;background:#1e2026;border:none;border-radius:50px;font-size:.88rem;font-weight:700;color:#fff;cursor:pointer;font-family:inherit">Transfer</button>
   </div>
@@ -791,7 +791,7 @@
         <rect x="20" y="25" width="30" height="5" rx="2" fill="#444"/>
         <rect x="20" y="35" width="22" height="5" rx="2" fill="#3a3a3a"/>
       </svg>
-      <div class="empty-txt">No deposit records</div>
+      <div class="empty-txt" data-empty="No deposit records">Loading…</div>
     </div>
   </div>
 </div>
@@ -818,7 +818,7 @@
     <div id="recDepList"></div>
     <div class="empty-state" id="recDepEmpty">
       <svg class="empty-icon" viewBox="0 0 80 80" fill="none"><rect x="10" y="5" width="50" height="60" rx="4" fill="#2a2a2a"/><rect x="20" y="25" width="30" height="5" rx="2" fill="#444"/><rect x="20" y="35" width="22" height="5" rx="2" fill="#3a3a3a"/></svg>
-      <div class="empty-txt">No Data yet</div>
+      <div class="empty-txt" data-empty="No Data yet">Loading…</div>
     </div>
   </div>
   <div id="recWdContent" class="hidden">
@@ -829,7 +829,7 @@
     <div id="recWdList"></div>
     <div class="empty-state" id="recWdEmpty">
       <svg class="empty-icon" viewBox="0 0 80 80" fill="none"><rect x="10" y="5" width="50" height="60" rx="4" fill="#2a2a2a"/><rect x="20" y="25" width="30" height="5" rx="2" fill="#444"/><rect x="20" y="35" width="22" height="5" rx="2" fill="#3a3a3a"/></svg>
-      <div class="empty-txt">No Data yet</div>
+      <div class="empty-txt" data-empty="No Data yet">Loading…</div>
     </div>
   </div>
 </div>
@@ -1061,7 +1061,7 @@
         <span class="wd-amt-coin" id="wdAmtCoin">USDT</span>
         <button class="wd-amt-all" onclick="setWdAll()">All</button>
       </div>
-      <div class="wd-amt-bal">Available: <span id="wdAvailBal">0.00</span> USDT</div>
+      <div class="wd-amt-bal">Available: <span id="wdAvailBal">--</span> USDT</div>
     </div>
   </div>
 
@@ -1118,7 +1118,7 @@
         <rect x="20" y="25" width="30" height="5" rx="2" fill="#444"/>
         <rect x="20" y="35" width="22" height="5" rx="2" fill="#3a3a3a"/>
       </svg>
-      <div class="empty-txt">No withdraw records</div>
+      <div class="empty-txt" data-empty="No withdraw records">Loading…</div>
     </div>
   </div>
 </div>
@@ -1299,7 +1299,7 @@
     <div style="background:#111;border-radius:12px;padding:.75rem 1rem;margin-bottom:1rem">
       <div style="display:flex;justify-content:space-between;font-size:.82rem;margin-bottom:.35rem">
         <span style="color:#8a9bb5">Rate</span>
-        <span id="cvRate" style="color:#fff;font-weight:600">1 USDT ≈ 0.0000154 BTC</span>
+        <span id="cvRate" style="color:#fff;font-weight:600">Loading rate…</span>
       </div>
       <div style="display:flex;justify-content:space-between;font-size:.82rem">
         <span style="color:#8a9bb5">Fee</span>
@@ -1340,6 +1340,28 @@
     return Promise.resolve(new Response(JSON.stringify(obj), { headers: { 'Content-Type': 'application/json' } }));
   }
   var _pendingWdPayload = null;
+  // Two lists ask for the same history at the same moment, so they share one request.
+  // A server error rejects, so a list already on screen is not replaced by "no records".
+  var _histPending = {};
+  function histJson(url) {
+    if (!_histPending[url]) {
+      var request = fetch(url, { credentials: 'include', cache: 'no-store' }).then(function(r) {
+        if (r.status === 401) return {};
+        if (!r.ok) throw new Error('history ' + r.status);
+        return r.json();
+      });
+      _histPending[url] = request;
+      var done = function() { delete _histPending[url]; };
+      request.then(done, done);
+    }
+    return _histPending[url];
+  }
+  // The empty box says "Loading" until the first answer arrives.
+  function histState(id, failed) {
+    var box = document.getElementById(id);
+    var text = box && box.querySelector('.empty-txt');
+    if (text) text.textContent = failed ? 'Could not load records. Please try again.' : text.getAttribute('data-empty');
+  }
   function bcvFetch(path, opts) {
     opts = opts || {};
     opts.credentials = 'include';
@@ -1347,34 +1369,36 @@
 
     // ── Dashboard / balance ──
     if (path === '/dashboard' || path === '/p2p/balance') {
-      return fetch('/api/wallet/summary', { credentials: 'include' })
-        .then(function(r) { return r.json(); })
-        .then(function(d) {
-          var avail   = d.summary ? Number(d.summary.available_balance || 0) : 0;
-          var locked  = d.summary ? Number(d.summary.locked_balance    || 0) : 0;
-          var total   = d.summary ? Number(d.summary.total_balance      || avail) : avail;
-          return _fakeRes({ status: 'success', data: { estimated_balance: avail, total_balance: total, funding_balance: locked } });
+      return fetch('/api/wallet/summary', { credentials: 'include', cache: 'no-store' })
+        .then(function(r) {
+          if (r.status === 401) return _fakeRes({ status: 'login' });
+          if (!r.ok) return _fakeRes({ status: 'error' });
+          return r.json().then(function(d) {
+            if (!d || !d.summary) return _fakeRes({ status: 'error' });
+            var avail   = Number(d.summary.available_balance || 0);
+            var locked  = Number(d.summary.locked_balance    || 0);
+            var total   = Number(d.summary.total_balance     || avail);
+            return _fakeRes({ status: 'success', data: { estimated_balance: avail, total_balance: total, funding_balance: locked } });
+          });
         })
-        .catch(function() { return _fakeRes({ status: 'success', data: { estimated_balance: 0, total_balance: 0, funding_balance: 0 } }); });
+        .catch(function() { return _fakeRes({ status: 'error' }); });
     }
 
     // ── Deposit history ──
     if (path === '/deposit/history') {
-      return fetch('/api/deposits?limit=50', { credentials: 'include' })
-        .then(function(r) { return r.json(); })
+      return histJson('/api/deposits?limit=50')
         .then(function(d) {
           var deps = (d.deposits || []).map(function(dep) {
             return { amount: dep.amount || dep.usdtAmount || 0, created_at: dep.createdAt || dep.submittedAt || new Date().toISOString(), wallet: { currency: { symbol: dep.coin || 'USDT' } }, status: dep.status || 'PENDING' };
           });
           return _fakeRes({ status: 'success', data: { deposits: { data: deps } } });
         })
-        .catch(function() { return _fakeRes({ status: 'success', data: { deposits: { data: [] } } }); });
+        .catch(function() { return _fakeRes({ status: 'error' }); });
     }
 
     // ── Withdrawal history ──
     if (path === '/withdraw/history') {
-      return fetch('/api/withdrawals?limit=50', { credentials: 'include' })
-        .then(function(r) { return r.json(); })
+      return histJson('/api/withdrawals?limit=50')
         .then(function(d) {
           var wds = (d.withdrawals || []).map(function(wd) {
             var net = (wd.metadata && wd.metadata.network) || wd.network || 'TRC20';
@@ -1385,15 +1409,15 @@
           });
           return _fakeRes({ status: 'success', data: { withdrawals: { data: wds } } });
         })
-        .catch(function() { return _fakeRes({ status: 'success', data: { withdrawals: { data: [] } } }); });
+        .catch(function() { return _fakeRes({ status: 'error' }); });
     }
 
     // ── Withdraw methods (static) ──
     if (path === '/withdraw-method') {
       return _fakeRes({ status: 'success', data: { methods: { data: [
         { id: 1, name: 'TRC20', code: 'TRC20', min_amount: 1, max_amount: 100000, charge: 1 },
-        { id: 2, name: 'BEP20', code: 'BEP20', min_amount: 1, max_amount: 100000, charge: 1 },
-        { id: 3, name: 'ERC20', code: 'ERC20', min_amount: 5, max_amount: 100000, charge: 5 }
+        { id: 2, name: 'BEP20', code: 'BEP20', min_amount: 1, max_amount: 100000, charge: 0 },
+        { id: 3, name: 'ERC20', code: 'ERC20', min_amount: 5, max_amount: 100000, charge: 2 }
       ] } } });
     }
 
@@ -1470,7 +1494,9 @@
   var balVisible = true;
   function toggleBalVis() {
     balVisible = !balVisible;
-    document.getElementById('balVal').textContent = balVisible ? '0.00' : '****';
+    var coin = ovCurrentCoin || 'USDT';
+    var shown = balLoaded && LIVE_RATES[coin] ? (ovTotalUsdt * LIVE_RATES[coin]).toFixed(OV_DECIMALS[coin] || 2) : '--';
+    document.getElementById('balVal').textContent = balVisible ? shown : '****';
     var eyeBtn = document.getElementById('eyeBtn');
     eyeBtn.innerHTML = balVisible
       ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>'
@@ -1480,6 +1506,7 @@
   var fundingBalance = 0;  // locked balance (security deposit, locked orders)
   var spotBalance    = 0;  // available balance
   var totalBalance   = 0;  // total = spot + funding
+  var balLoaded      = false; // true once the server has answered with a real balance
 
   function loadFundingBalance() {
     // no-op — balances are loaded together in loadWalletBalances
@@ -1503,13 +1530,15 @@
     var bal = (tab === 'earn') ? 0 : spotBalance;
     var balValEl = document.getElementById('balVal');
     var balSubEl = document.getElementById('balSub');
-    if (balValEl && balVisible) balValEl.textContent = bal.toFixed(2);
-    if (balSubEl) balSubEl.textContent = '≈$' + bal.toFixed(2);
+    if (balLoaded) {
+      if (balValEl && balVisible) balValEl.textContent = bal.toFixed(2);
+      if (balSubEl) balSubEl.textContent = '≈$' + bal.toFixed(2);
+    }
     // Update action buttons per tab
     var btnWrap = document.getElementById('ovActionBtns');
     if(btnWrap) {
       if(tab === 'spot') {
-        btnWrap.innerHTML = '<button onclick="showScreen(\'screenDeposit\')" style="flex:1;padding:.7rem .4rem;background:#F0A429;border:none;border-radius:50px;font-size:.82rem;font-weight:700;color:#000;cursor:pointer;font-family:inherit">Deposit</button>'
+        btnWrap.innerHTML = '<button onclick="openDeposit()" style="flex:1;padding:.7rem .4rem;background:#F0A429;border:none;border-radius:50px;font-size:.82rem;font-weight:700;color:#000;cursor:pointer;font-family:inherit">Deposit</button>'
           +'<button style="flex:1;padding:.7rem .4rem;background:#1e2026;border:none;border-radius:50px;font-size:.82rem;font-weight:700;color:#fff;cursor:pointer;font-family:inherit">Buy</button>'
           +'<button onclick="showScreen(\'screenWithdraw\')" style="flex:1;padding:.7rem .4rem;background:#1e2026;border:none;border-radius:50px;font-size:.82rem;font-weight:700;color:#fff;cursor:pointer;font-family:inherit">Withdraw</button>'
           +'<button onclick="showScreen(\'screenTransfer\')" style="flex:1;padding:.7rem .4rem;background:#1e2026;border:none;border-radius:50px;font-size:.82rem;font-weight:700;color:#fff;cursor:pointer;font-family:inherit">Transfer</button>';
@@ -1517,7 +1546,7 @@
         btnWrap.innerHTML = '<button style="flex:1;padding:.7rem .5rem;background:#F0A429;border:none;border-radius:50px;font-size:.88rem;font-weight:700;color:#000;cursor:pointer;font-family:inherit">Earn</button>'
           +'<button style="flex:1;padding:.7rem .5rem;background:#1e2026;border:none;border-radius:50px;font-size:.88rem;font-weight:700;color:#fff;cursor:pointer;font-family:inherit">Earn Orders</button>';
       } else {
-        btnWrap.innerHTML = '<button onclick="showScreen(\'screenDeposit\')" style="flex:1;padding:.7rem .5rem;background:#F0A429;border:none;border-radius:50px;font-size:.88rem;font-weight:700;color:#000;cursor:pointer;font-family:inherit">Deposit</button>'
+        btnWrap.innerHTML = '<button onclick="openDeposit()" style="flex:1;padding:.7rem .5rem;background:#F0A429;border:none;border-radius:50px;font-size:.88rem;font-weight:700;color:#000;cursor:pointer;font-family:inherit">Deposit</button>'
           +'<button onclick="showScreen(\'screenWithdraw\')" style="flex:1;padding:.7rem .5rem;background:#1e2026;border:none;border-radius:50px;font-size:.88rem;font-weight:700;color:#fff;cursor:pointer;font-family:inherit">Withdraw</button>'
           +'<button onclick="showScreen(\'screenTransfer\')" style="flex:1;padding:.7rem .5rem;background:#1e2026;border:none;border-radius:50px;font-size:.88rem;font-weight:700;color:#fff;cursor:pointer;font-family:inherit">Transfer</button>';
       }
@@ -1538,7 +1567,32 @@
   }
 
   // Coin config
-  var OV_RATES    = { USDT:1, BTC:0.0000154, ETH:0.000268, BNB:0.00316, XRP:1.72 };
+  // Units of each coin that 1 USDT buys, at the live market price. A coin is missing while its price is
+  // unknown, and the page then shows no figure instead of an old or made-up one.
+  var LIVE_RATES = { USDT:1 };
+  var LIVE_RATE_COINS = ['BTC','ETH','BNB','XRP'];
+  function loadLiveRates() {
+    var symbols = LIVE_RATE_COINS.map(function(c){ return c + 'USDT'; }).join(',');
+    return fetch('/api/v1/market/tickers?symbols=' + symbols, { cache:'no-store' })
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        var next = { USDT:1 };
+        // anything but a live answer ("fallback" figures included) is not a price
+        if (d && d.source === 'binance' && Array.isArray(d.ticker)) d.ticker.forEach(function(t){
+          var price = Number(t.lastPrice);
+          if (price > 0) next[String(t.symbol).replace(/USDT$/, '')] = 1 / price;
+        });
+        LIVE_RATES = next;
+      })
+      .catch(function(){ LIVE_RATES = { USDT:1 }; })
+      .then(function(){ cvShowRate(); ovShowConverted(); });
+  }
+  // the top balance in a coin other than USDT follows the live price
+  function ovShowConverted() {
+    if (ovCurrentCoin === 'USDT' || !balVisible) return;
+    var rate = LIVE_RATES[ovCurrentCoin];
+    document.getElementById('balVal').textContent = balLoaded && rate ? (ovTotalUsdt * rate).toFixed(OV_DECIMALS[ovCurrentCoin] || 2) : '--';
+  }
   var OV_DECIMALS = { USDT:2, BTC:8, ETH:8, BNB:6, XRP:4 };
   var OV_FULL     = { USDT:'Tether USDT', BTC:'Bitcoin', ETH:'Ethereum', BNB:'BNB Chain', XRP:'Ripple' };
   var OV_SVG = {
@@ -1553,9 +1607,9 @@
 
   function ovSelectCoin(sym, el) {
     ovCurrentCoin = sym;
-    var rate = OV_RATES[sym] || 1;
+    var rate = LIVE_RATES[sym];
     var dec  = OV_DECIMALS[sym] || 2;
-    var converted = (ovTotalUsdt * rate).toFixed(dec);
+    var converted = rate ? (ovTotalUsdt * rate).toFixed(dec) : '--';
     // update top balance
     document.getElementById('balVal').textContent = balVisible ? converted : '****';
     document.getElementById('balUnit').childNodes[0].textContent = sym + ' ';
@@ -1851,6 +1905,8 @@
     bcvFetch('/withdraw/history')
       .then(function(r){ return r.json(); })
       .then(function(data) {
+        if (data && data.status === 'error') return histState('recWdEmpty', true);
+        histState('recWdEmpty');
         var list = (data && data.data && data.data.withdrawals && data.data.withdrawals.data) ? data.data.withdrawals.data : [];
         var el = document.getElementById('recWdList');
         var empty = document.getElementById('recWdEmpty');
@@ -1871,6 +1927,8 @@
     bcvFetch('/deposit/history')
       .then(function(r){ return r.json(); })
       .then(function(data) {
+        if (data && data.status === 'error') return histState('recDepEmpty', true);
+        histState('recDepEmpty');
         var list = (data && data.data && data.data.deposits && data.data.deposits.data) ? data.data.deposits.data : [];
         var el = document.getElementById('recDepList');
         var empty = document.getElementById('recDepEmpty');
@@ -1906,8 +1964,8 @@
   var WD_NETWORKS = {
     'MORPH': { name:'Morph (Morph)',               fee:1,  min:2,  sub:'Fee: 1 USDT · Min: 2 USDT' },
     'TRC20': { name:'TRC20 (Tron)',                fee:1,  min:2,  sub:'Fee: 1 USDT · Min: 2 USDT' },
-    'BEP20': { name:'BEP20 (Binance Smart Chain)', fee:1,  min:2,  sub:'Fee: 1 USDT · Min: 2 USDT' },
-    'ERC20': { name:'ERC20 (Ethereum)',             fee:5,  min:10, sub:'Fee: 5 USDT · Min: 10 USDT' }
+    'BEP20': { name:'BEP20 (Binance Smart Chain)', fee:0,  min:2,  sub:'Fee: 0 USDT · Min: 2 USDT' },
+    'ERC20': { name:'ERC20 (Ethereum)',             fee:2,  min:10, sub:'Fee: 2 USDT · Min: 10 USDT' }
   };
   var currentWdNetwork = 'TRC20';
   var WD_METHOD_MAP = {}; // network key → numeric method id from API
@@ -2005,8 +2063,8 @@
     bcvFetch('/dashboard')
       .then(function(r){ return r.json(); })
       .then(function(d){
-        var bal = (d && d.status === 'success') ? Number(d.data.estimated_balance || 0) : 0;
-        document.getElementById('wdAvailBal').textContent = bal.toFixed(2);
+        var ok = d && d.status === 'success';
+        document.getElementById('wdAvailBal').textContent = ok ? Number(d.data.estimated_balance || 0).toFixed(2) : '--';
       })
       .catch(function(){});
   }
@@ -2140,6 +2198,8 @@
     bcvFetch('/deposit/history')
       .then(function(r){ return r.json(); })
       .then(function(data) {
+        if (data && data.status === 'error') return histState('depHistEmpty', true);
+        histState('depHistEmpty');
         var list = (data && data.data && data.data.deposits && data.data.deposits.data) ? data.data.deposits.data : [];
         var el = document.getElementById('depHistList');
         if(!list.length) return;
@@ -2167,6 +2227,8 @@
     bcvFetch('/withdraw/history')
       .then(function(r){ return r.json(); })
       .then(function(data) {
+        if (data && data.status === 'error') return histState('wdHistEmpty', true);
+        histState('wdHistEmpty');
         var list = (data && data.data && data.data.withdrawals && data.data.withdrawals.data) ? data.data.withdrawals.data : [];
         var el = document.getElementById('wdHistList');
         var empty = document.getElementById('wdHistEmpty');
@@ -2234,13 +2296,43 @@
       .catch(function(){});
   }
   loadWithdrawHistory();
+  loadRecordData(); // ready before the history screen is opened
 
   // Load wallet balances from P2P wallet API
+  var balRetries = 0, balRetryTimer = null;
+  function showBalanceProblem(status) {
+    var valEl = document.getElementById('balVal');
+    var subEl = document.getElementById('balSub');
+    if (status === 'login') {
+      balLoaded = false;
+      if (valEl) valEl.textContent = '--';
+      if (subEl) subEl.innerHTML = '<a href="/login" style="color:#F0A429;font-weight:700">Log in to view your balance</a>';
+      var acct = document.getElementById('acctSpotBal');
+      if (acct) acct.textContent = '-- USDT';
+      return;
+    }
+    // Temporary failure (server restarting, network drop): keep any value already
+    // on screen, and retry a few times before asking the user to.
+    if (!balLoaded) {
+      if (valEl) valEl.textContent = '--';
+      if (subEl) subEl.innerHTML = balRetries < 3
+        ? 'Loading balance…'
+        : '<a href="#" onclick="balRetries=0;loadWalletBalances();return false" style="color:#F0A429;font-weight:700">Could not load balance. Tap to retry</a>';
+    }
+    if (balRetries < 3) {
+      balRetries++;
+      clearTimeout(balRetryTimer);
+      balRetryTimer = setTimeout(loadWalletBalances, balRetries * 2000);
+    }
+  }
   function loadWalletBalances() {
     bcvFetch('/dashboard')
       .then(function(r) { return r.ok ? r.json() : null; })
       .then(function(data) {
-        if (!data || data.status !== 'success') return;
+        if (!data || data.status !== 'success') { showBalanceProblem(data && data.status); return; }
+        balLoaded = true;
+        balRetries = 0;
+        clearTimeout(balRetryTimer);
         spotBalance    = Number(data.data.estimated_balance || 0);   // available
         fundingBalance = Number(data.data.funding_balance   || 0);   // locked (pending withdrawals, P2P security deposit, etc.)
         totalBalance   = Number(data.data.total_balance     || spotBalance + fundingBalance);
@@ -2326,13 +2418,7 @@
     BNB:  '<svg width="36" height="36" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="#f3ba2f"/><path d="M12.116 13.884L16 10l3.886 3.886 2.263-2.263L16 5.474l-6.149 6.147zM5.474 16l2.263-2.263 2.263 2.263-2.263 2.263zM12.116 18.116L16 22l3.886-3.886 2.264 2.262-.001.002L16 26.526l-6.149-6.148-.003-.003zM22 16l2.263-2.263 2.263 2.263-2.263 2.263zM18.354 15.998h.002L16 13.645l-1.769 1.77-.204.204-.428.428.001.001-.001.001 2.4 2.4 2.354-2.353.001-.098z" fill="#fff"/></svg>',
     XRP:  '<svg width="36" height="36" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="#346aa9"/><path d="M21.333 8h2.381l-5.19 5.19a3.69 3.69 0 01-5.048 0L8.286 8h2.381l3.999 3.999a2.07 2.07 0 002.668 0L21.333 8zM10.667 24H8.286l5.19-5.19a3.69 3.69 0 015.048 0L23.714 24h-2.381l-3.999-3.999a2.07 2.07 0 00-2.668 0L10.667 24z" fill="#fff"/></svg>'
   };
-  var CV_COINS = {
-    USDT: { rate:1 },
-    BTC:  { rate:0.0000154 },
-    ETH:  { rate:0.000268 },
-    BNB:  { rate:0.00316 },
-    XRP:  { rate:1.72 }
-  };
+  var CV_COINS = ['USDT','BTC','ETH','BNB','XRP'];
   var cvFrom = 'USDT', cvTo = 'BTC', cvPickerTarget = 'from';
 
   function cvRefreshUI() {
@@ -2340,15 +2426,25 @@
     document.getElementById('cvToSym').textContent   = cvTo;
     document.getElementById('cvFromIcon').innerHTML  = CV_SVGS[cvFrom];
     document.getElementById('cvToIcon').innerHTML    = CV_SVGS[cvTo];
-    var rate = CV_COINS[cvTo].rate / CV_COINS[cvFrom].rate;
-    document.getElementById('cvRate').textContent = '1 ' + cvFrom + ' ≈ ' + rate.toFixed(8).replace(/\.?0+$/, '') + ' ' + cvTo;
+    cvShowRate();
+  }
+
+  // how much of cvTo one cvFrom gets; 0 while either live price is unknown
+  function cvPairRate() {
+    var to = LIVE_RATES[cvTo], from = LIVE_RATES[cvFrom];
+    return to && from ? to / from : 0;
+  }
+
+  function cvShowRate() {
+    var rate = cvPairRate();
+    document.getElementById('cvRate').textContent = rate ? '1 ' + cvFrom + ' ≈ ' + rate.toFixed(8).replace(/\.?0+$/, '') + ' ' + cvTo : 'Rate unavailable';
     cvEstimate();
   }
 
   function cvEstimate() {
     var amt = parseFloat(document.getElementById('cvFromAmt').value) || 0;
-    var rate = CV_COINS[cvTo].rate / CV_COINS[cvFrom].rate;
-    var result = (amt * rate).toFixed(8).replace(/\.?0+$/, '') || '0';
+    var rate = cvPairRate();
+    var result = rate ? (amt * rate).toFixed(8).replace(/\.?0+$/, '') || '0' : '--';
     document.getElementById('cvToAmt').textContent = '≈' + result;
   }
 
@@ -2368,9 +2464,8 @@
     cvPickerTarget = target;
     var list = document.getElementById('cvCoinPickerList');
     list.innerHTML = '';
-    Object.keys(CV_COINS).forEach(function(sym) {
+    CV_COINS.forEach(function(sym) {
       if(sym === (target === 'from' ? cvTo : cvFrom)) return;
-      var c = CV_COINS[sym];
       var row = document.createElement('div');
       row.style.cssText = 'display:flex;align-items:center;gap:.75rem;padding:.8rem 0;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer';
       row.innerHTML = '<div style="flex-shrink:0">'+CV_SVGS[sym]+'</div>'
@@ -2388,6 +2483,7 @@
   function doConvert() {
     var amt = parseFloat(document.getElementById('cvFromAmt').value);
     if(!amt || amt <= 0) { showToast('Please enter amount'); return; }
+    if(!cvPairRate()) { showToast('Live rate is not available right now.'); loadLiveRates(); return; }
     var btn = document.querySelector('#screenConvert button[onclick="doConvert()"]');
     if(btn) { btn.disabled = true; btn.textContent = 'Converting...'; }
     bcvFetch('/wallet/convert', {
@@ -2413,6 +2509,9 @@
     });
   }
 
+  loadLiveRates();
+  setInterval(function(){ if(!document.hidden) loadLiveRates(); }, 20000);
+
   // init convert UI when screen opens
   // Auto-poll withdrawal status while on history screens
   var _wdPollTimer = null;
@@ -2434,6 +2533,7 @@
       var bal = parseFloat((document.getElementById('ovBal_USDT') || {}).textContent) || 0;
       document.getElementById('cvFromBal').textContent = bal.toFixed(2);
       cvRefreshUI();
+      loadLiveRates();
     }
     if(id === 'screenTransfer') {
       tfDirection = 'spot_to_funding';
@@ -2465,10 +2565,15 @@
   else if(page === 'withdraw') showScreen('screenWithdraw');
   else if(page === 'wdhistory') showScreen('screenWithdrawHistory');
 </script>
-<script src="js/app.js?v=20260820a" defer></script>
+<script>
+  // Deposit buttons show the payment method panel; the coin list if it has not loaded.
+  function openDeposit(){ if(window.CVXDeposit) CVXDeposit.open(); else showScreen('screenDeposit'); }
+</script>
+<script src="/bx/deposit-sheet.js?v=20261128g" defer></script>
+<script src="js/app.js?v=20261202a" defer></script>
     <nav class="mobile-app-nav mobile-app-nav-5col" aria-label="App navigation">
       <a href="/" >
-        <span class="nav-icon"><img src="/images/brand/nav-icons/home.png" alt=""></span>
+        <span class="nav-icon"><img src="/images/brand/nav-icons/home.png?v=20261128d" alt=""></span>
         <span class="nav-label">Home</span>
       </a>
       <a href="/markets" >
