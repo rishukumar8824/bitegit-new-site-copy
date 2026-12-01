@@ -54,6 +54,7 @@ const { connectToMongo, getCollections, getMongoClient, getMongoConfig, isDbConn
 const { createRepositories } = require('./lib/repositories');
 const { createWalletService } = require('./lib/wallet-service');
 const { createShortCache } = require('./lib/short-cache');
+const { createActiveWork } = require('./lib/active-work');
 const { createAuthMiddleware } = require('./middleware/auth');
 const { applySecurityHardening } = require('./middleware/security');
 const { sanitizeRequestPayload, validateRequest, validationRules } = require('./middleware/validation');
@@ -488,6 +489,9 @@ app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 app.use(sanitizeRequestPayload);
 applySecurityHardening(app);
+// A restart waits for requests that are writing (see registerShutdownHandlers).
+const activeWork = createActiveWork();
+app.use(activeWork.middleware);
 // Registered before the sign-in routes so it can guard them.
 registerSliderCaptcha(app);
 
@@ -1873,6 +1877,10 @@ function normalizeOrderState(order) {
     disputeStatus: order.disputeStatus || null,
     appealDetails: order.appealDetails || null,
     appealedByRole: order.appealedByRole || null,
+    // a release has started and not yet finished; after two minutes the order may be appealed
+    releasing: Boolean(order.releaseLock) && ['PAYMENT_SENT', 'PAID', 'DISPUTED'].includes(order.status),
+    releaseOverdue: Boolean(order.releaseLock) && ['PAYMENT_SENT', 'PAID'].includes(order.status)
+      && Date.now() - Number(order.releaseLockAt || 0) > 2 * 60 * 1000,
     preDisputeStatus: order.preDisputeStatus || null,
     isParticipant: true,
     createdAt: new Date(order.createdAt).toISOString(),
@@ -4510,10 +4518,28 @@ app.post('/api/p2p/orders/:orderId/mark-paid', requiresP2PUser, async (req, res)
   }
 });
 
+// A seller who presses Release again (the page was slow, or the first answer never arrived) is told what
+// has happened to the order instead of getting an error. No money moves twice.
+async function releaseBySeller(orderId, user) {
+  try {
+    return { order: await walletService.releaseOrder(orderId, user), repeated: false };
+  } catch (error) {
+    if (!['INVALID_ORDER_STATUS', 'ORDER_RELEASE_IN_PROGRESS'].includes(error.code)) throw error;
+    const current = await repos.getP2POrderById(orderId).catch(() => null);
+    const mine = current && String(current.sellerUserId) === String(user.id);
+    if (mine && ['RELEASED', 'COMPLETED'].includes(current.status)) return { order: current, repeated: true };
+    if (mine && current.releaseLock && ['PAYMENT_SENT', 'PAID'].includes(current.status)) {
+      error.message = 'This release is still being processed. Please wait and refresh the order. You do not need to press Release again.';
+    }
+    throw error;
+  }
+}
+
 // Convenience: cancel order
 app.post('/api/p2p/orders/:orderId/release', requiresP2PUser, async (req, res) => {
   try {
-    const updatedOrder = await walletService.releaseOrder(req.params.orderId, req.p2pUser);
+    const { order: updatedOrder, repeated } = await releaseBySeller(req.params.orderId, req.p2pUser);
+    if (repeated) return res.json({ ok: true, alreadyReleased: true, order: normalizeOrderState(updatedOrder) });
     const normalizedOrder = normalizeOrderState(updatedOrder);
     const normalizedMessages = toClientMessages(updatedOrder.messages || []);
     const participantPayload = {
@@ -5973,7 +5999,9 @@ app.post('/api/p2p/orders/:orderId/status', requiresP2PUser, async (req, res) =>
         proofImage: readPaymentProof(req.body)
       });
     } else if (action === 'release') {
-      updatedOrder = await walletService.releaseOrder(req.params.orderId, req.p2pUser);
+      const released = await releaseBySeller(req.params.orderId, req.p2pUser);
+      if (released.repeated) return res.json({ success: true, alreadyReleased: true, order: normalizeOrderState(released.order) });
+      updatedOrder = released.order;
     } else if (action === 'dispute') {
       const appealType = String(req.body.appealType || '').trim();
       const appealReason = String(req.body.appealReason || '').trim();
@@ -7670,10 +7698,11 @@ function registerShutdownHandlers() {
         monitoringSweepTimer = null;
       }
 
+      // Render allows 30 s after SIGTERM before it kills the process.
       const forceExitTimer = setTimeout(() => {
-        console.log('Shutdown timeout reached. Forcing process exit.');
+        console.log(`Shutdown timeout reached with ${activeWork.count()} write(s) running. Forcing process exit.`);
         process.exit(0);
-      }, 8000);
+      }, 28000);
       if (typeof forceExitTimer.unref === 'function') {
         forceExitTimer.unref();
       }
@@ -7728,10 +7757,15 @@ function registerShutdownHandlers() {
         return;
       }
 
-      httpServer.close(() => {
-        console.log('HTTP server closed.');
-        finalizeShutdown().catch(() => process.exit(0));
-      });
+      // No new connections. Live order streams never end by themselves, so what is waited for is the
+      // writing: once none is running, the database can be closed.
+      httpServer.close();
+      activeWork.idle(25000)
+        .then((done) => {
+          console.log(done ? 'No writes running.' : `${activeWork.count()} write(s) still running after 25 s.`);
+          return finalizeShutdown();
+        })
+        .catch(() => process.exit(0));
     });
   });
 }
@@ -7810,10 +7844,11 @@ async function boot() {
 
     // Run expireOrders in background every 30 seconds — NOT on each request
     setInterval(async () => {
-      try { await walletService.expireOrders(); } catch(e) { /* ignore */ }
+      if (shuttingDown) return;
+      try { await activeWork.track(walletService.expireOrders()); } catch(e) { /* ignore */ }
     }, 30 * 1000);
     // Run once immediately on boot
-    walletService.expireOrders().catch(() => {});
+    activeWork.track(walletService.expireOrders()).catch(() => {});
 
     authMiddleware = createAuthMiddleware({
       verifyAccessToken: tokenService.verifyAccessToken,
@@ -8176,7 +8211,8 @@ async function boot() {
     }
     p2pExpirySweepTimer = setInterval(async () => {
       try {
-        const result = await p2pOrderExpiryService.runExpirySweep();
+        if (shuttingDown) return;
+        const result = await activeWork.track(p2pOrderExpiryService.runExpirySweep());
         if (result.cancelledCount > 0) {
           console.log(`Auto-cancelled expired P2P orders: ${result.cancelledCount}`);
         }
