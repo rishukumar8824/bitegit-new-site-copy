@@ -1416,8 +1416,8 @@
     if (path === '/withdraw-method') {
       return _fakeRes({ status: 'success', data: { methods: { data: [
         { id: 1, name: 'TRC20', code: 'TRC20', min_amount: 1, max_amount: 100000, charge: 1 },
-        { id: 2, name: 'BEP20', code: 'BEP20', min_amount: 1, max_amount: 100000, charge: 1 },
-        { id: 3, name: 'ERC20', code: 'ERC20', min_amount: 5, max_amount: 100000, charge: 5 }
+        { id: 2, name: 'BEP20', code: 'BEP20', min_amount: 1, max_amount: 100000, charge: 0 },
+        { id: 3, name: 'ERC20', code: 'ERC20', min_amount: 5, max_amount: 100000, charge: 2 }
       ] } } });
     }
 
@@ -1964,8 +1964,8 @@
   var WD_NETWORKS = {
     'MORPH': { name:'Morph (Morph)',               fee:1,  min:2,  sub:'Fee: 1 USDT · Min: 2 USDT' },
     'TRC20': { name:'TRC20 (Tron)',                fee:1,  min:2,  sub:'Fee: 1 USDT · Min: 2 USDT' },
-    'BEP20': { name:'BEP20 (Binance Smart Chain)', fee:1,  min:2,  sub:'Fee: 1 USDT · Min: 2 USDT' },
-    'ERC20': { name:'ERC20 (Ethereum)',             fee:5,  min:10, sub:'Fee: 5 USDT · Min: 10 USDT' }
+    'BEP20': { name:'BEP20 (Binance Smart Chain)', fee:0,  min:2,  sub:'Fee: 0 USDT · Min: 2 USDT' },
+    'ERC20': { name:'ERC20 (Ethereum)',             fee:2,  min:10, sub:'Fee: 2 USDT · Min: 10 USDT' }
   };
   var currentWdNetwork = 'TRC20';
   var WD_METHOD_MAP = {}; // network key → numeric method id from API

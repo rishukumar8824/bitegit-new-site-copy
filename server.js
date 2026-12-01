@@ -3459,7 +3459,7 @@ app.post('/api/withdrawals/send-otp', requiresP2PUser, async (req, res) => {
 });
 
 // What a USDT withdrawal costs on each network that normalizeUsdtNetwork() can return.
-const WITHDRAWAL_NETWORK_FEES = Object.freeze({ TRC20: 1, BEP20: 1, ERC20: 5 });
+const WITHDRAWAL_NETWORK_FEES = Object.freeze({ TRC20: 1, BEP20: 0, ERC20: 2 });
 
 app.post(
   '/api/withdrawals',
