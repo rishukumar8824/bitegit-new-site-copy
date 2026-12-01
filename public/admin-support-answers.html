@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Teach Bitco AI — Bitcovex admin</title>
+<style>
+  *{box-sizing:border-box}
+  body{background:#0d0d10;color:#e8e8ec;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;padding:28px 18px;max-width:760px;margin:0 auto}
+  h1{font-size:20px;margin:0 0 4px}
+  p.hint{color:#8a8a92;font-size:13px;margin:0 0 18px;line-height:1.5}
+  h2{font-size:14px;margin:28px 0 10px;color:#f7a600}
+  label{display:block;font-size:12px;color:#9a9aa2;margin:12px 0 4px}
+  input[type=text],input[type=search],textarea{width:100%;background:#17181c;border:1px solid #2a2b30;color:#fff;border-radius:8px;padding:10px 11px;font-size:14px;font-family:inherit}
+  textarea{min-height:110px;resize:vertical}
+  .check{display:flex;align-items:center;gap:8px;color:#cbd5e1}
+  button{border:none;border-radius:8px;padding:10px 18px;font-size:13px;font-weight:700;cursor:pointer}
+  .act{background:#f7a600;color:#000}.plain{background:#1f2937;color:#cbd5e1}.rm{background:#3a1d22;color:#ff6b81}
+  .buttons{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+  #msg{margin-top:14px;font-size:13px;padding:10px 12px;border-radius:8px;display:none}
+  .ok{background:#0f2e1c;color:#4ade80}.err{background:#3a1d22;color:#ff6b81}
+  .item{border:1px solid #2a2b30;border-radius:10px;padding:14px;margin:10px 0}
+  .item h3{margin:0 0 6px;font-size:14px}
+  .item p{margin:0 0 6px;font-size:13px;color:#c9c9d0;white-space:pre-wrap;overflow-wrap:anywhere}
+  .item .meta{font-size:11px;color:#8a8a92}
+  .off{opacity:.55}
+</style>
+</head>
+<body>
+  <h1>Teach Bitco AI</h1>
+  <p class="hint">Write a question and the answer Bitco AI should give. Active answers reach every user of the app and the website the next time they open support chat. Never put anything about a particular user here.</p>
+
+  <h2 id="formTitle">New answer</h2>
+  <label for="q">Question, the way a user would ask it</label>
+  <input type="text" id="q" maxlength="200" placeholder="When will my withdrawal arrive?">
+  <label for="k">Other words that should bring this answer (separate with commas; Hindi works too)</label>
+  <input type="text" id="k" maxlength="600" placeholder="withdrawal kab aayega, withdraw time">
+  <label for="a">Answer</label>
+  <textarea id="a" maxlength="1500" placeholder="Withdrawals are reviewed before they are sent..."></textarea>
+  <label class="check"><input type="checkbox" id="on" checked> Active</label>
+  <div class="buttons">
+    <button class="act" id="save">Add answer</button>
+    <button class="plain" id="cancel" hidden>Cancel editing</button>
+  </div>
+  <div id="msg" role="status"></div>
+
+  <h2>Taught answers (<span id="count">0</span>)</h2>
+  <input type="search" id="find" placeholder="Search">
+  <div id="list"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const API = '/api/admin/support/answers';
+let answers = [], editing = '';
+
+function say(text, kind) { const m = $('msg'); m.textContent = text; m.className = kind; m.style.display = 'block'; }
+async function call(url, method = 'GET', body) {
+  const r = await fetch(url, { method, credentials: 'include', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(r.status === 401 ? 'Not authorized — log into the admin dashboard first.' : d.message || 'Request failed.');
+  return d;
+}
+function element(tag, text, className) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (className) e.className = className; return e; }
+
+function reset() {
+  editing = ''; $('q').value = ''; $('k').value = ''; $('a').value = ''; $('on').checked = true;
+  $('formTitle').textContent = 'New answer'; $('save').textContent = 'Add answer'; $('cancel').hidden = true;
+}
+function edit(item) {
+  editing = item.id; $('q').value = item.question; $('k').value = item.keywords.join(', '); $('a').value = item.answer; $('on').checked = item.active;
+  $('formTitle').textContent = 'Edit answer'; $('save').textContent = 'Save changes'; $('cancel').hidden = false;
+  $('formTitle').scrollIntoView({ behavior: 'smooth' });
+}
+async function remove(item) {
+  if (!confirm('Remove this answer?\n\n' + item.question)) return;
+  try { await call(API + '/' + encodeURIComponent(item.id), 'DELETE'); if (editing === item.id) reset(); say('Removed ✓', 'ok'); await load(); }
+  catch (e) { say(e.message, 'err'); }
+}
+
+// built node by node: question and answer text is never read as HTML
+function draw() {
+  const word = $('find').value.trim().toLowerCase();
+  const shown = answers.filter((x) => !word || (x.question + ' ' + x.answer + ' ' + x.keywords.join(' ')).toLowerCase().includes(word));
+  $('count').textContent = answers.length;
+  $('list').replaceChildren(...(shown.length ? shown.map((x) => {
+    const box = element('div', undefined, 'item' + (x.active ? '' : ' off'));
+    box.append(element('h3', x.question), element('p', x.answer));
+    box.append(element('div', (x.active ? 'Active' : 'Off') + (x.keywords.length ? ' · ' + x.keywords.join(', ') : ''), 'meta'));
+    const buttons = element('div', undefined, 'buttons');
+    const change = element('button', 'Edit', 'plain'); change.addEventListener('click', () => edit(x));
+    const drop = element('button', 'Remove', 'rm'); drop.addEventListener('click', () => remove(x));
+    buttons.append(change, drop); box.append(buttons);
+    return box;
+  }) : [element('p', answers.length ? 'Nothing matches the search.' : 'No answers yet.', 'hint')]));
+}
+async function load() {
+  try { answers = (await call(API)).answers; draw(); }
+  catch (e) { say(e.message, 'err'); }
+}
+
+$('save').addEventListener('click', async () => {
+  const body = { question: $('q').value, keywords: $('k').value, answer: $('a').value, active: $('on').checked };
+  $('save').disabled = true;
+  try {
+    await call(editing ? API + '/' + encodeURIComponent(editing) : API, editing ? 'PUT' : 'POST', body);
+    say(editing ? 'Saved ✓' : 'Added ✓', 'ok'); reset(); await load();
+  } catch (e) { say(e.message, 'err'); }
+  $('save').disabled = false;
+});
+$('cancel').addEventListener('click', reset);
+$('find').addEventListener('input', draw);
+load();
+</script>
+</body>
+</html>

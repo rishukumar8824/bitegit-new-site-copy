@@ -1,132 +1,111 @@
-/* Help Center: answer search and the support request chat. */
+/* Help Center (/help): search, topics, and one article at /help?a=<number>. */
 (function () {
   'use strict';
-  var B = window.BX;
+  // the old page kept its support chat here
+  if (location.hash === '#contact') return location.replace('/support/chat');
+  var B = window.BX, U = window.SPUI, S = window.BXSupport;
   var $ = function (id) { return document.getElementById(id); };
-  var POLL_MS = 20000; // the server allows 30 ticket requests per 5 minutes
 
   B.header();
   B.footer();
+  $('back').innerHTML = U.icon.back();
+  $('again').innerHTML = U.icon.again();
+  $('glass').innerHTML = U.icon.search();
 
-  /* ---------- search ---------- */
-  var sections = Array.prototype.slice.call(document.querySelectorAll('.hc section'));
-  $('search').addEventListener('input', function () {
-    var words = this.value.toLowerCase().split(/\s+/).filter(Boolean), found = 0;
-    sections.forEach(function (section) {
-      var shown = 0;
-      section.querySelectorAll('details').forEach(function (d) {
-        var text = d.textContent.toLowerCase();
-        var match = words.every(function (w) { return text.indexOf(w) >= 0; });
-        d.classList.toggle('hidden', !match);
-        if (match) shown++;
-      });
-      section.classList.toggle('hidden', !shown);
-      found += shown;
-    });
-    $('cats').classList.toggle('hidden', words.length > 0);
-    $('noResults').classList.toggle('hidden', found > 0);
+  var asked = new URLSearchParams(location.search).get('a');
+  var article = asked !== null && S.faqs[Number(asked)];
+  $('back').addEventListener('click', function () { U.goBack(article ? '/help' : '/support'); });
+  $('again').addEventListener('click', function () {
+    if (article) return location.assign('/help');
+    $('search').value = ''; search(); window.scrollTo(0, 0);
   });
 
-  /* ---------- support chat ---------- */
-  var user = null, ticket = '', busy = false, timer = null, shown = '';
-
-  // One saved request per account, so the next person on this device does not see it.
-  function key() { return 'bx_support_ticket:' + (user ? user.username || user.email : 'guest'); }
-  function remember(id) {
-    ticket = id;
-    try { if (id) localStorage.setItem(key(), id); else localStorage.removeItem(key()); } catch (_) {}
+  // words in an answer that lead somewhere on the website
+  var LINKS = {
+    'How do I create a Bitcovex account?': [['Sign Up', '/signup']],
+    "I can't log in. What should I check?": [['reset it', '/forgot-password']],
+    'How do I verify my identity?': [['Identity Verification', '/kyc']],
+    'When will my deposit appear?': [['Wallet history', '/wallet?page=history']],
+    'Why is my withdrawal pending?': [['Wallet history', '/wallet?page=wdhistory']],
+    'What if there is a problem with an order?': [['My Orders', '/p2p-order-history']],
+    'How do I post my own ad?': [['P2P Advertiser Program', '/merchant']]
+  };
+  function link(question) { return '/help?a=' + S.faqs.indexOf(S.faqs.filter(function (f) { return f.question === question; })[0]); }
+  function row(text, href, className, mark) {
+    var a = U.el('a', className);
+    a.href = href;
+    var words = U.el('span');
+    words.textContent = text;
+    a.appendChild(words);
+    if (mark) a.insertAdjacentHTML('beforeend', mark);
+    return a;
   }
-  function recall() {
-    try { return localStorage.getItem(key()) || ''; } catch (_) { return ''; }
-  }
-  function note(text) { $('chatNote').textContent = text || ''; }
-
-  function chrome() {
-    $('emailRow').classList.toggle('hidden', !!user || !!ticket);
-    $('msgs').classList.toggle('hidden', !ticket);
-    $('newChat').classList.toggle('hidden', !ticket);
+  function card(title, rows) {
+    var box = U.el('div', 'sp-card');
+    if (title) { var h = U.el('h3'); h.textContent = title; box.appendChild(h); }
+    rows.forEach(function (r) { box.appendChild(r); });
+    return box;
   }
 
-  function draw(messages) {
-    var stamp = messages.map(function (m) { return m.id; }).join();
-    if (stamp === shown) return;
-    shown = stamp;
-    var box = $('msgs');
-    box.textContent = '';
-    messages.forEach(function (m) {
-      var mine = m.sender === 'user';
-      var item = document.createElement('div');
-      item.className = 'hc-msg' + (mine ? ' mine' : '');
-      var body = document.createElement('div');
-      body.textContent = m.text || (m.image ? 'Photo' : '');
-      var meta = document.createElement('small');
-      var at = new Date(m.createdAt);
-      meta.textContent = (mine ? 'You' : m.senderName || 'Support') +
-        (isNaN(at) ? '' : ' · ' + at.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }));
-      item.appendChild(body);
-      item.appendChild(meta);
-      box.appendChild(item);
+  if (article) {
+    document.title = article.question + ' | Bitcovex Help Center';
+    $('home').classList.add('hidden');
+    $('article').classList.remove('hidden');
+    $('section').textContent = article.section;
+    $('question').textContent = article.question;
+    var text = article.answer, box = $('answer');
+    (LINKS[article.question] || []).forEach(function (l) {
+      var at = text.indexOf(l[0]);
+      if (at < 0) return;
+      box.appendChild(document.createTextNode(text.slice(0, at)));
+      box.appendChild(row(l[0], l[1], 'sp-orange'));
+      text = text.slice(at + l[0].length);
     });
-    box.scrollTop = box.scrollHeight;
+    box.appendChild(document.createTextNode(text));
+    return;
   }
 
-  function refresh() {
-    if (!ticket) return Promise.resolve();
-    var asked = ticket;
-    return B.api('/api/support/ticket/' + encodeURIComponent(asked) + '/messages').then(function (r) {
-      if (asked !== ticket) return;
-      if (r.ok) return draw(r.data.messages || []);
-      if (r.status === 404) {
-        remember(''); shown = ''; chrome();
-        note('That request is no longer available. Send a new message.');
-      }
+  [
+    [U.icon.shield, 'Change login password', '/forgot-password'],
+    [U.icon.person, 'Identity Verification', '/kyc'],
+    [U.icon.sheet, 'Deposit & withdrawal history', '/wallet?page=history'],
+    [U.icon.talk, 'Support chat', '/support/chat'],
+    [U.icon.shield, 'Account security settings', '/settings']
+  ].forEach(function (a) {
+    var item = row(a[1], a[2], 'sp-action', '<i>→</i>');
+    item.insertAdjacentHTML('afterbegin', a[0]());
+    $('account').appendChild(item);
+  });
+
+  [
+    ['Getting Started', ['How do I create a Bitcovex account?', 'How do I verify my identity?', 'When will my deposit appear?', 'How do I stay safe in a P2P trade?']],
+    ['Top Articles', ['Is my P2P trade protected?', 'Why is my withdrawal pending?', 'What if there is a problem with an order?', 'How do I post my own ad?']]
+  ].forEach(function (list) {
+    var h = U.el('h2', 'sp-label');
+    h.textContent = list[0];
+    $('lists').appendChild(h);
+    $('lists').appendChild(card('', list[1].map(function (q) { return row(q, link(q), 'sp-big-row'); })));
+  });
+
+  S.faqs.map(function (f) { return f.section; }).filter(function (s, i, all) { return all.indexOf(s) === i; }).forEach(function (section) {
+    $('topics').appendChild(card(section, S.faqs.filter(function (f) { return f.section === section; }).map(function (f) {
+      return row(f.question, link(f.question), 'sp-topic', U.icon.next());
+    })));
+  });
+
+  function search() {
+    var words = $('search').value.toLowerCase().split(' ').filter(Boolean);
+    $('found').classList.toggle('hidden', !words.length);
+    $('browse').classList.toggle('hidden', !!words.length);
+    if (!words.length) return;
+    var found = S.faqs.filter(function (f) {
+      var text = (f.question + ' ' + f.answer).toLowerCase();
+      return words.every(function (w) { return text.indexOf(w) >= 0; });
     });
+    $('foundList').textContent = '';
+    if (!found.length) $('foundList').appendChild(row('No answer found. Ask our team instead.', '/support/chat', 'sp-none'));
+    found.forEach(function (f) { $('foundList').appendChild(row(f.question, link(f.question), 'sp-big-row')); });
   }
-
-  function poll() {
-    clearInterval(timer);
-    timer = setInterval(function () { if (!document.hidden) refresh(); }, POLL_MS);
-  }
-
-  function open() {
-    $('chat').classList.remove('hidden');
-    $('openChat').classList.add('hidden');
-    $('openChat').setAttribute('aria-expanded', 'true');
-    chrome();
-    refresh();
-    poll();
-  }
-
-  function send(e) {
-    e.preventDefault();
-    if (busy) return;
-    var text = $('text').value.trim(), email = $('email').value.trim();
-    if (!text) return note('Write your message first.');
-    if (!ticket && !user && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return note('Enter a valid email address.');
-    busy = true; $('send').disabled = true; note('');
-    var existing = ticket;
-    var request = existing
-      ? B.api('/api/support/ticket/' + encodeURIComponent(existing) + '/user-reply', { message: text })
-      : B.api('/api/support/chat', { message: text, topic: 'Help Center', email: user ? user.email : email, name: user ? user.username : email });
-    request.then(function (r) {
-      if (!r.ok || (!existing && !r.data.ticketId)) return note(r.data.message || 'Your message could not be sent. Try again.');
-      if (!existing) remember(r.data.ticketId);
-      $('text').value = '';
-      chrome();
-      return refresh();
-    }).finally(function () { busy = false; $('send').disabled = false; });
-  }
-
-  $('chatForm').addEventListener('submit', send);
-  $('newChat').addEventListener('click', function () {
-    remember(''); shown = ''; $('msgs').textContent = ''; note(''); chrome(); $('text').focus();
-  });
-  // The saved request depends on who is signed in, so that is known first.
-  var ready = B.me().then(function (u) { user = u; ticket = recall(); });
-  $('openChat').addEventListener('click', function () {
-    $('openChat').disabled = true;
-    ready.then(function () { $('openChat').disabled = false; open(); });
-  });
-  // A request already in progress is shown straight away.
-  ready.then(function () { if (ticket || location.hash === '#contact') open(); });
+  $('search').addEventListener('input', search);
+  search();
 })();

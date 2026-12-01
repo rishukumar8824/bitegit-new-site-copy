@@ -138,7 +138,7 @@
     ['Trade', [['Spot', '/trade/spot/BTCUSDT']]],
     ['Finance', [['Earn', '/finance'], ['Card', '/credit-card']]],
     ['More', [['Assets', '/wallet'], ['My Orders', '/p2p-order-history'], ['Identity Verification', '/kyc'],
-      ['Referral Program', '/referral'], ['Affiliate Program', '/affiliate'], ['Help Center', '/support-center/']]]
+      ['Referral Program', '/referral'], ['Affiliate Program', '/affiliate'], ['Help Center', '/help'], ['Support', '/support']]]
   ];
   var drawer = null;
   function closeDrawer() {
@@ -255,7 +255,7 @@
     if (!el) return;
     el.className = 'foot';
     el.innerHTML = '© ' + new Date().getFullYear() + ' Bitcovex<br><a href="/terms">Terms of Service</a>|<a href="/privacy">Privacy Policy</a>' +
-      '<a class="fab" href="/support-center/" aria-label="Support">' + ICONS.help + '</a>';
+      '<a class="fab" href="/support" aria-label="Support">' + ICONS.help + '</a>';
   }
 
   // every page with this shell can open the deposit panel

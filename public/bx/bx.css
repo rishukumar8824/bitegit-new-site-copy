@@ -351,30 +351,6 @@ html[data-theme=dark] .bnav img{filter:brightness(0) invert(1)}
   .o-who a{margin-left:4px}
 }
 
-/* ---------- slide puzzle ---------- */
-.cap-mask{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}
-.cap{--bar:var(--accent);position:relative;width:min(100%,380px);background:#34363c;color:#fff;border-radius:8px;border-top:6px solid var(--bar);padding:22px 22px 16px;box-shadow:0 18px 50px rgba(0,0,0,.4)}
-.cap[data-state=success]{--bar:var(--green)}.cap[data-state=fail],.cap[data-state=error]{--bar:var(--red)}
-.cap[data-state=fail]{animation:cap-shake .35s}
-@keyframes cap-shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
-@media (prefers-reduced-motion:reduce){.cap[data-state=fail]{animation:none}}
-.cap-title{text-align:center;font-size:17px;margin:0 0 18px}
-.cap-stage{position:relative;width:100%;aspect-ratio:16/9;border-radius:6px;overflow:hidden;background:#22242a}
-.cap-bg{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none}
-.cap-piece{position:absolute;left:0;top:0;height:100%;filter:drop-shadow(0 2px 5px rgba(0,0,0,.65));pointer-events:none}
-.cap-wait{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#22242a}
-.cap[data-state=loading] .cap-wait{display:flex}
-.cap-track{position:relative;height:24px;border-radius:12px;background:#4b4e56;margin:34px 0 22px}
-.cap-fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:12px;background:rgba(255,156,46,.35)}
-.cap-handle{position:absolute;left:0;top:-21px;width:92px;height:66px;border-radius:33px;background:linear-gradient(#ffb866,#ff9c2e);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 14px rgba(0,0,0,.35);cursor:grab;touch-action:none;border:0}
-.cap[data-state=drag] .cap-handle{cursor:grabbing}
-.cap[data-state=loading] .cap-handle,.cap[data-state=error] .cap-handle{opacity:.5}
-.cap-msg{min-height:18px;text-align:center;font-size:13px;color:#d6d8dc;margin:0 0 6px}
-.cap-tools{display:flex;gap:18px}.cap-tools button{color:#a9adb5;display:flex;padding:2px}
-.cap-done{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#34363c;border-radius:0 0 8px 8px;color:var(--green)}
-.cap-done b{font-size:17px;font-weight:500}.cap-done span{font-size:13px;color:#d6d8dc}
-.cap[data-state=success] .cap-done{display:flex}
-
 /* P2P page: the sections under the ad list */
 .info .sub{text-align:center;color:var(--muted);max-width:620px;margin:-6px auto 18px;line-height:1.6}
 .switch{display:flex;width:max-content;max-width:100%;margin:0 auto 22px;background:var(--soft);border-radius:100px;padding:3px}

@@ -86,6 +86,7 @@ const { createSocialFeedFallbackStore } = require('./modules/social-feed/fallbac
 const { createSocialFeedService } = require('./modules/social-feed/service');
 const { registerSocialFeedRoutes } = require('./routes/social-feed');
 const { registerAppMetaRoutes } = require('./routes/app-meta');
+const { registerSupportAnswerRoutes } = require('./routes/support-answers');
 const { createP2POrderController } = require('./controllers/p2p-order-controller');
 const { createAdminStore } = require('./admin/services/admin-store');
 const { createAdminExtendedStore } = require('./admin/services/admin-extended-store');
@@ -509,9 +510,6 @@ app.use((req, res, next) => {
   }
   return next();
 });
-// Registered before the sign-in routes so it can guard them.
-registerSliderCaptcha(app);
-
 // Rewrite /api/v1/* → /* so frontend calls like /api/v1/auth/login hit /auth/login
 // (skip /api/v1/market/* which has its own explicit routes)
 app.use(function(req, res, next) {
@@ -520,6 +518,11 @@ app.use(function(req, res, next) {
   }
   next();
 });
+
+// Registered after that rewrite, so no spelling of a guarded address slips past it,
+// and before the sign-in routes so it can guard them.
+registerSliderCaptcha(app);
+
 app.use('/downloads', (req, res, next) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.set('Pragma', 'no-cache');
@@ -608,11 +611,18 @@ app.use((req, res, next) => {
   next();
 });
 
-// Help Center. Registered before express.static, which would otherwise answer
-// /support-center/ with the old single-page app whose API this server does not have.
-app.get(['/help', '/support', '/help-center', '/support-center', '/support-center/index.html'], (req, res) => {
-  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-  res.sendFile(path.join(__dirname, 'public', 'bx', 'help.html'));
+// Support home, Help Center and support chat. Registered before express.static, which would
+// otherwise answer /support-center/ with the old single-page app whose API this server does not have.
+const SUPPORT_PAGES = [
+  [['/support', '/support-center', '/support-center/index.html'], 'support.html'],
+  [['/help', '/help-center'], 'help.html'],
+  [['/support/chat'], 'support-chat.html']
+];
+SUPPORT_PAGES.forEach(([paths, fileName]) => {
+  app.get(paths, (req, res) => {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.sendFile(path.join(__dirname, 'public', 'bx', fileName));
+  });
 });
 
 app.use(express.static(path.join(__dirname, 'public'), {
@@ -1423,8 +1433,10 @@ const MAX_RESET_OTP_ATTEMPTS = 5;
 // design — a user without an account can still get support). That makes
 // ticketId itself a bearer token, so without a limiter here an attacker
 // could script through IDs and read/post into other people's conversations.
+// An open chat checks for replies every few seconds. Ticket ids are 128 random bits,
+// so this limit is about load, not about guessing them.
 const supportTicketLookupLimiter = createIpAttemptLimiter({
-  maxAttempts: 30,
+  maxAttempts: 150,
   windowMs: 5 * 60 * 1000
 });
 
@@ -6736,10 +6748,27 @@ app.get('/api/support/ticket/:ticketId/messages', async (req, res) => {
       return res.status(503).json({ message: 'Support service unavailable' });
     }
     const ticket = await adminStore.getSupportTicket(String(ticketId).trim());
+    // Place in the queue while nobody has answered: unanswered open tickets of the
+    // last 24 hours raised before this one, plus one.
+    let queuePosition;
+    try {
+      const answered = (ticket.messages || []).some(m => m.sender !== 'user');
+      if (!answered && ticket.status === 'OPEN' && ticket.createdAt) {
+        const created = new Date(ticket.createdAt);
+        const { getCollections } = require('./lib/db');
+        const ahead = await getCollections().adminSupportTickets.countDocuments({
+          status: 'OPEN',
+          createdAt: { $gte: new Date(created.getTime() - 24 * 60 * 60 * 1000), $lt: created },
+          messages: { $not: { $elemMatch: { sender: { $ne: 'user' } } } }
+        });
+        queuePosition = ahead + 1;
+      }
+    } catch (_) { /* the chat works without a queue number */ }
     // Return messages array and current status
     return res.json({
       ticketId: ticket.id,
       status: ticket.status,
+      queuePosition,
       messages: (ticket.messages || []).map(m => {
         const isUser = m.sender === 'user';
         return {
@@ -7377,6 +7406,12 @@ app.get(`/${ADMIN_PANEL_SECRET_PATH}`, async (req, res) => {
 app.get(`/${ADMIN_PANEL_SECRET_PATH}/app-config`, requiresAdminSession, (req, res) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.sendFile(path.join(__dirname, 'public', 'admin-app-config.html'));
+});
+
+// The page where the admin teaches Bitco AI its answers.
+app.get(`/${ADMIN_PANEL_SECRET_PATH}/support-answers`, requiresAdminSession, (req, res) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.sendFile(path.join(__dirname, 'public', 'admin-support-answers.html'));
 });
 
 app.get('/', (req, res) => {
@@ -8058,6 +8093,11 @@ async function boot() {
     });
 
     registerAppMetaRoutes(app, {
+      requiresAdminSession,
+      getCollections
+    });
+
+    registerSupportAnswerRoutes(app, {
       requiresAdminSession,
       getCollections
     });

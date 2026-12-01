@@ -1208,6 +1208,7 @@
 
 </div>
 
+<script src="/bx/captcha.js?v=20261201"></script>
 <script>
   // ============================================================
   // STATE
@@ -3026,13 +3027,16 @@
       errEl.style.display = 'block';
       return;
     }
+    // the slide puzzle comes first; closing it stays on the form
+    var captchaToken = await window.bitcovexCaptcha().catch(function() { return null; });
+    if (!captchaToken) return;
     setLoginBusy(true, 'Signing in...');
     try {
       var loginResult = await fetchJsonWithTimeout('/api/p2p/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ email: email, password: password })
+        body: JSON.stringify({ email: email, password: password, captchaToken: captchaToken })
       }, 8000);
       var res = loginResult.response;
       var data = loginResult.payload || {};
@@ -3817,10 +3821,18 @@
     if (chatMessagesEl) chatMessagesEl.innerHTML = '';
     pollNewMessages();
     rememberOrdersFocus('pending', 'dispute');
-    showToast(message || 'Appeal submitted. Redirecting to dispute orders...');
+    showToast(message || 'Appeal submitted. Opening support chat...');
+    // as in the app, the team also hears about the appeal in the support chat
+    var orderRef = currentOrder.reference || currentOrder.id;
     _appealRedirectTimer = setTimeout(function() {
-      returnToOrdersScreen('pending', 'dispute');
+      openSupportChat('P2P appeal', 'P2P appeal filed for order ' + orderRef + '. Please review it.');
     }, 1100);
+  }
+
+  // Opens /support/chat, which sends the message to the team and shows their replies there.
+  function openSupportChat(topic, message) {
+    try { sessionStorage.setItem('bx_support_entry', JSON.stringify({ topic: topic, message: message, at: Date.now() })); } catch (_) {}
+    window.location.assign('/support/chat');
   }
 
   function _resetAppealDraft() {
@@ -3945,24 +3957,8 @@
 
       if (isCompleted) {
         // Completed orders → support ticket (cannot be disputed)
-        var res = await fetch('/api/support/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({
-            topic: type,
-            message: '[Order #' + (currentOrder.reference || currentOrder.id) + '] ' + reason,
-            name: '',
-            email: ''
-          })
-        });
-        var data = await res.json().catch(function() { return {}; });
-        if (res.ok) {
-          _setAppealModalOpen(false);
-          showToast('Inquiry submitted. Our support team will review and contact you.');
-        } else {
-          showToast(data.message || 'Failed to submit inquiry. Try again.');
-        }
+        _setAppealModalOpen(false);
+        openSupportChat(type, '[Order #' + (currentOrder.reference || currentOrder.id) + '] ' + reason);
       } else {
         // Active orders → proper dispute
         var res = await fetch('/api/p2p/orders/' + currentOrder.id + '/status', {
@@ -3979,7 +3975,7 @@
         var data = await res.json().catch(function() { return {}; });
         if (res.ok && data.order) {
           _setAppealModalOpen(false);
-          _finalizeAppealState(data.order, 'Appeal submitted. Redirecting to dispute orders...');
+          _finalizeAppealState(data.order, 'Appeal submitted. Opening support chat...');
         } else {
           showToast(data.message || 'Failed to file appeal. Try again.');
         }
@@ -4547,7 +4543,7 @@
       });
       if (res.ok) {
         var data = await res.json();
-        _finalizeAppealState(data.order, 'Appeal submitted. Redirecting to dispute orders...');
+        _finalizeAppealState(data.order, 'Appeal submitted. Opening support chat...');
       } else {
         var err = await res.json().catch(function() { return {}; });
         showToast(err.message || 'Could not raise dispute. Try again.');

@@ -2999,6 +2999,13 @@ async function loginUser() {
       '<span style="width:14px;height:14px;border:2px solid rgba(0,0,0,0.3);border-top-color:#000;border-radius:50%;animation:ord-spin 0.7s linear infinite;display:inline-block;"></span>' +
       'Logging in…</span>';
   }
+  // the slide puzzle comes first; closing it stays on the form
+  const captchaToken = await window.bitcovexCaptcha().catch(() => null);
+  if (!captchaToken) {
+    _loginInFlight = false;
+    if (loginBtn) { loginBtn.disabled = false; loginBtn.innerHTML = origHtml; }
+    return;
+  }
   console.log('[loginUser] POST /api/p2p/login email=' + email);
 
   try {
@@ -3009,7 +3016,7 @@ async function loginUser() {
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
       signal: ctrl.signal,
-      body: JSON.stringify({ email, password })
+      body: JSON.stringify({ email, password, captchaToken })
     });
     clearTimeout(timer);
     console.log('[loginUser] response', response.status);
@@ -5890,10 +5897,12 @@ if (refreshOffers) {
   if (sendResetCodeBtn) sendResetCodeBtn.addEventListener('click', async function() {
     var email = resetEmailInput ? resetEmailInput.value.trim() : '';
     if (!email) { if (forgotMsg) forgotMsg.textContent = 'Enter your email.'; return; }
+    var captchaToken = await window.bitcovexCaptcha().catch(function() { return null; });
+    if (!captchaToken) return;
     sendResetCodeBtn.disabled = true; sendResetCodeBtn.textContent = 'Sending...';
     if (forgotMsg) forgotMsg.textContent = '';
     try {
-      var res = await fetch('/api/p2p/forgot-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+      var res = await fetch('/api/p2p/forgot-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, captchaToken }) });
       var data = await res.json();
       if (forgotMsg) { forgotMsg.style.color = res.ok ? '#16c784' : '#f6465d'; forgotMsg.textContent = data.message || 'Code sent.'; }
       if (res.ok) { _resetEmail = email; showStep('reset'); if (resetMsg) resetMsg.textContent = ''; }
@@ -8185,6 +8194,13 @@ window.deleteMobAd = async function(offerId) {
     if (screenId === 'mobOrdersScreen') {
       if (window.location.hash === '#orders') window.location.replace('/p2p-order-history');
       else window.location.assign('/p2p-order-history');
+      return;
+    }
+    // Support has its own pages; the old bot screens inside this app are not shown.
+    if (screenId === 'mobSupportScreen' || screenId === 'mobSupportChatScreen') {
+      var supportPage = screenId === 'mobSupportScreen' ? '/support' : '/support/chat';
+      if (window.location.hash === '#support') window.location.replace(supportPage);
+      else window.location.assign(supportPage);
       return;
     }
     var all = document.querySelectorAll('.mob-screen');

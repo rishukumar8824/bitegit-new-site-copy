@@ -5,88 +5,47 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Help Center | Bitcovex</title>
 <link rel="icon" href="/images/bitcovex-logo.png?v=20261128">
-<link rel="stylesheet" href="/bx/bx.css?v=20261129b">
-<link rel="stylesheet" href="/bx/help.css?v=20261129">
-<script src="/bx/bx.js?v=20261129"></script>
+<link rel="stylesheet" href="/bx/bx.css?v=20261201">
+<link rel="stylesheet" href="/bx/support.css?v=20261201">
+<script src="/bx/bx.js?v=20261201"></script>
 </head>
-<body data-page="help">
-<div class="wrap">
-<header id="hd" class="hd"></header>
+<body class="sp sp-help" data-page="help">
+<div class="sp-site"><header id="hd" class="hd"></header></div>
 
-<main class="hc">
-  <h1>Help Center</h1>
-  <p class="hc-sub">Answers for account, trading, wallet, and security questions</p>
+<div class="sp-top">
+  <button type="button" class="sp-icon" id="back" aria-label="Back"></button>
+  <b class="sp-title">Bitcovex Help Center</b>
+  <button type="button" class="sp-icon sp-right" id="again" aria-label="Start over"></button>
+</div>
 
-  <div class="input hc-search"><input id="search" type="search" autocomplete="off" placeholder="Search the Help Center" aria-label="Search the Help Center"></div>
-
-  <nav class="hc-cats" id="cats" aria-label="Help topics">
-    <a class="hc-cat" href="#account"><b>Account &amp; Verification</b><span>Sign up, identity, login issues</span></a>
-    <a class="hc-cat" href="#security"><b>Security</b><span>Scams, passwords, safe trading</span></a>
-    <a class="hc-cat" href="#wallet"><b>Deposits &amp; Withdrawals</b><span>Adding and moving funds</span></a>
-    <a class="hc-cat" href="#trading"><b>P2P Trading</b><span>Orders, escrow, appeals</span></a>
-  </nav>
-
-  <section id="account">
-    <h2>Account &amp; Verification</h2>
-    <details><summary>How do I create a Bitcovex account?</summary>
-      <p>Tap <a href="/signup">Sign Up</a>, enter your email, type the 6-digit code we send you, then set a password of at least 8 characters.</p></details>
-    <details><summary>I can't log in. What should I check?</summary>
-      <p>Check that the email and password are correct. If you have forgotten your password, <a href="/forgot-password">reset it</a> with the code sent to your email.</p></details>
-    <details><summary>How do I verify my identity?</summary>
-      <p>Open <a href="/kyc">Identity Verification</a>, submit the details and documents it asks for, and check the status on the same page.</p></details>
-  </section>
-
-  <section id="security">
-    <h2>Security</h2>
-    <details><summary>Will support ask for my password or codes?</summary>
-      <p>No. Never share your password or any verification code with anyone, including someone who says they are from Bitcovex.</p></details>
-    <details><summary>How do I stay safe in a P2P trade?</summary>
-      <p>Use only the payment details shown on your order, and keep the chat inside the order. If you are selling, check your own bank or UPI app before you release. A screenshot is not proof of payment.</p></details>
-  </section>
-
-  <section id="wallet">
-    <h2>Deposits &amp; Withdrawals</h2>
-    <details><summary>When will my deposit appear?</summary>
-      <p>A deposit is added after our team confirms it. Send only the coin on the network shown for the deposit address, and check the status in your <a href="/wallet">Wallet</a> history.</p></details>
-    <details><summary>Why is my withdrawal pending?</summary>
-      <p>Withdrawals are reviewed before they are sent. Check the status in your Wallet history.</p></details>
-    <details><summary>Why can't I withdraw right now?</summary>
-      <p>A new withdrawal is blocked while you have an active or disputed P2P order. Complete, cancel or resolve that order first.</p></details>
-  </section>
-
-  <section id="trading">
-    <h2>P2P Trading</h2>
-    <details><summary>Is my P2P trade protected?</summary>
-      <p>The seller's crypto is locked in escrow while the order is open. It is released when the seller confirms your payment, or after our team decides an appeal.</p></details>
-    <details><summary>What if there is a problem with an order?</summary>
-      <p>Open the order from <a href="/p2p-order-history">My Orders</a> and file an appeal. If you have already paid, do not cancel unless you have received a refund.</p></details>
-    <details><summary>How do I post my own ad?</summary>
-      <p>Apply through the <a href="/merchant">P2P Advertiser Program</a>. The page lists the security deposit and the other requirements.</p></details>
-  </section>
-
-  <div class="state hidden" id="noResults">No answers match your search. Contact support below.</div>
-
-  <div class="hc-contact" id="contact">
-    <b>Still need help?</b>
-    <p>Send a message to our support team. Replies appear here.</p>
-    <button type="button" class="btn" id="openChat" aria-expanded="false" aria-controls="chat">Contact Support</button>
-
-    <div class="hc-chat hidden" id="chat">
-      <div class="hc-msgs hidden" id="msgs" aria-live="polite"></div>
-      <form id="chatForm" novalidate>
-        <div class="input hidden" id="emailRow"><input id="email" type="email" autocomplete="email" placeholder="Your email, so we can identify you" aria-label="Your email"></div>
-        <textarea id="text" rows="3" maxlength="1500" placeholder="Describe your problem. Add the order number if there is one." aria-label="Your message"></textarea>
-        <div class="msg" id="chatNote" role="alert"></div>
-        <button type="submit" class="btn" id="send">Send</button>
-        <button type="button" class="link hidden" id="newChat">Start a new request</button>
-      </form>
-    </div>
+<div id="home">
+  <div class="sp-hero">
+    <h1>Bitcovex Help Center</h1>
+    <p>How can we help?</p>
+    <label class="sp-search"><span id="glass"></span><input id="search" type="search" autocomplete="off" placeholder="Search help articles" aria-label="Search help articles"></label>
   </div>
+  <main class="sp-main">
+    <div id="found" class="hidden"><div class="sp-card" id="foundList"></div></div>
+    <div id="browse">
+      <div class="sp-head sp-head-help"><h2>Quick actions</h2><a class="sp-pill" href="/support/chat">Contact our team →</a></div>
+      <div class="sp-card"><h3>Your account</h3><div id="account"></div></div>
+      <div id="lists"></div>
+      <h2 class="sp-label">Topics</h2>
+      <div id="topics"></div>
+    </div>
+  </main>
+</div>
+
+<main class="sp-main sp-article hidden" id="article">
+  <p class="sp-section" id="section"></p>
+  <h1 id="question"></h1>
+  <p class="sp-answer" id="answer"></p>
+  <a class="sp-orange sp-more" href="/support/chat">Still need help? Chat with our team →</a>
 </main>
 
-<div class="fill"></div>
-<footer id="foot" class="foot"></footer>
-</div>
-<script src="/bx/help.js?v=20261129"></script>
+<div class="sp-site"><div class="fill"></div><footer id="foot" class="foot"></footer></div>
+<script src="/bx/support-data.js?v=20261201"></script>
+<script src="/bx/support-ui.js?v=20261201"></script>
+<script src="/bx/help.js?v=20261201"></script>
 </body>
 </html>

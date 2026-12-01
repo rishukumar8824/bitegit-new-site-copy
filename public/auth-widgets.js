@@ -1,6 +1,6 @@
 /* Shared widgets for login.html / signup.html / forgot-password.html:
    - full-page yellow candle-wave loading overlay
-   - support chat box (headphone icon)
+   - support link (headphone icon)
    - language picker (globe icon)               */
 (function () {
   var css = `
@@ -24,15 +24,6 @@
     .aw-sheet-hdr { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; border-bottom: 1px solid rgba(255,255,255,0.08); flex-shrink: 0; }
     .aw-sheet-title { color: #eaecef; font-size: 17px; font-weight: 700; }
     .aw-sheet-close { background: none; border: none; color: #848e9c; cursor: pointer; padding: 4px; display: flex; }
-
-    /* Chat */
-    .aw-chat-body { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
-    .aw-msg { max-width: 80%; padding: 10px 14px; border-radius: 14px; font-size: 14px; line-height: 1.4; }
-    .aw-msg.bot { align-self: flex-start; background: #1a1f28; color: #eaecef; border-bottom-left-radius: 4px; }
-    .aw-msg.me { align-self: flex-end; background: #F68F15; color: #000; border-bottom-right-radius: 4px; }
-    .aw-chat-input-row { display: flex; gap: 10px; padding: 14px 18px; border-top: 1px solid rgba(255,255,255,0.08); flex-shrink: 0; }
-    .aw-chat-input { flex: 1; background: #1a1f28; border: 1px solid rgba(255,255,255,0.14); border-radius: 999px; color: #eaecef; font-size: 14px; font-family: inherit; padding: 11px 16px; outline: none; }
-    .aw-chat-send { background: #F68F15; border: none; border-radius: 50%; width: 42px; height: 42px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #000; }
 
     /* Language list */
     .aw-lang-body { overflow-y: auto; padding: 8px 10px 18px; }
@@ -75,57 +66,9 @@
     sheet.classList.add('show');
   }
 
-  // ── Chat box ──
-  var CANNED_REPLY = "Thanks for reaching out! Our support team typically replies within a few hours. In the meantime, check our Help Center for common questions.";
-  var chatSheet, chatBody, chatInput;
-
-  function buildChat() {
-    chatSheet = document.createElement('div');
-    chatSheet.className = 'aw-sheet';
-    chatSheet.innerHTML =
-      '<div class="aw-sheet-hdr"><span class="aw-sheet-title">Customer Support</span>' +
-      '<button class="aw-sheet-close" type="button" aria-label="Close">' +
-      '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg>' +
-      '</button></div>' +
-      '<div class="aw-chat-body" id="awChatBody">' +
-      '<div class="aw-msg bot">Hi! 👋 How can we help you today?</div>' +
-      '</div>' +
-      '<div class="aw-chat-input-row">' +
-      '<input class="aw-chat-input" id="awChatInput" type="text" placeholder="Type your message…" />' +
-      '<button class="aw-chat-send" id="awChatSend" type="button" aria-label="Send">' +
-      '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/></svg>' +
-      '</button></div>';
-    document.body.appendChild(chatSheet);
-    chatBody = chatSheet.querySelector('#awChatBody');
-    chatInput = chatSheet.querySelector('#awChatInput');
-
-    chatSheet.querySelector('.aw-sheet-close').addEventListener('click', closeAll);
-
-    function send() {
-      var v = chatInput.value.trim();
-      if (!v) return;
-      var me = document.createElement('div');
-      me.className = 'aw-msg me';
-      me.textContent = v;
-      chatBody.appendChild(me);
-      chatInput.value = '';
-      chatBody.scrollTop = chatBody.scrollHeight;
-      setTimeout(function () {
-        var bot = document.createElement('div');
-        bot.className = 'aw-msg bot';
-        bot.textContent = CANNED_REPLY;
-        chatBody.appendChild(bot);
-        chatBody.scrollTop = chatBody.scrollHeight;
-      }, 700);
-    }
-    chatSheet.querySelector('#awChatSend').addEventListener('click', send);
-    chatInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') send(); });
-  }
-
+  // Support is its own page now: Bitco AI and the live chat with the team.
   function openChat() {
-    if (!chatSheet) buildChat();
-    openSheet(chatSheet);
-    setTimeout(function () { chatInput && chatInput.focus(); }, 260);
+    window.location.href = '/support';
   }
 
   // ── Language picker ──
