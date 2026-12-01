@@ -12,8 +12,8 @@
   'use strict';
   var KEY = 'bitcovex_theme_mode'; // shared with the P2P pages
   var root = document.documentElement;
-  var theme = 'light';
-  try { if (localStorage.getItem(KEY) === 'dark') theme = 'dark'; } catch (_) {}
+  var theme = 'dark';
+  try { var _stored = localStorage.getItem(KEY); if (_stored === 'light') theme = 'light'; } catch (_) {}
   root.setAttribute('data-theme', theme);
   root.setAttribute('data-cvx-page', location.pathname.replace(/\/+$/, '').split('/').pop().replace(/\.html$/, ''));
 
