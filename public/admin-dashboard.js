@@ -5487,3 +5487,8 @@ document.addEventListener('DOMContentLoaded', function() {
   const apikeyStatusFilter = document.getElementById('apikeyStatusFilter');
   if (apikeyStatusFilter) apikeyStatusFilter.addEventListener('change', function() { loadApiKeys(); });
 });
+
+// The dashboard's address has no trailing slash, so its sub-pages are linked from the full path.
+document.querySelectorAll('[data-admin-page]').forEach((link) => {
+  link.href = `${window.location.pathname.replace(/\/+$/, '')}/${link.dataset.adminPage}`;
+});
