@@ -53,6 +53,7 @@ const path = require('path');
 const { connectToMongo, getCollections, getMongoClient, getMongoConfig, isDbConnected } = require('./lib/db');
 const { createRepositories } = require('./lib/repositories');
 const { createWalletService } = require('./lib/wallet-service');
+const { createShortCache } = require('./lib/short-cache');
 const { createAuthMiddleware } = require('./middleware/auth');
 const { applySecurityHardening } = require('./middleware/security');
 const { sanitizeRequestPayload, validateRequest, validationRules } = require('./middleware/validation');
@@ -4189,6 +4190,10 @@ function fitAdToCapacity(offer, capacity) {
   };
 }
 
+// The public ad book is worked out from every seller's wallet and orders, so visitors share one
+// answer for a few seconds. Orders are still checked against live balances when they are placed.
+const offerListingCache = createShortCache({ ttlMs: 12000 });
+
 app.get('/api/p2p/offers', async (req, res) => {
   const side = String(req.query.side || 'buy').toLowerCase();
   const asset = String(req.query.asset || 'USDT').toUpperCase();
@@ -4202,7 +4207,7 @@ app.get('/api/p2p/offers', async (req, res) => {
 
   try {
     // Step-1 secure listing: only production escrow-backed active ads.
-    const allOffers = await repos.listOffers({
+    const listingQuery = {
       side: normalizedSide,
       asset,
       activeOnly: true,
@@ -4211,6 +4216,16 @@ app.get('/api/p2p/offers', async (req, res) => {
       excludeDemo: true,
       escrowBackedOnly: true,
       merchantOwnedOnly: true
+    };
+    const listing = await offerListingCache.get(`ads|${normalizedSide}|${asset}`, async () => {
+      const all = await repos.listOffers(listingQuery);
+      const capacity = await walletService.sellAdCapacity(all);
+      // an ad its seller cannot fill stays listed, marked so that buyers are not sent into it
+      return { all, fillable: all.map((offer) => fitAdToCapacity(offer, capacity) || { ...offer, unavailable: true }) };
+    }).catch(async (error) => {
+      console.error('[p2p-offers] seller balance check failed:', error.message);
+      const all = await repos.listOffers(listingQuery);
+      return { all, fillable: all };
     });
     const merchantBadgeLookup = buildApprovedMerchantBadgeLookup();
 
@@ -4228,15 +4243,9 @@ app.get('/api/p2p/offers', async (req, res) => {
       }
     } catch (_) { /* non-fatal — skip filter if session check fails */ }
 
-    const unblocked = allOffers.filter((offer) => !blockedSet.has(String(offer.createdByUserId || '')));
-    let fillable = unblocked;
-    try {
-      const capacity = await walletService.sellAdCapacity(unblocked);
-      // an ad its seller cannot fill stays listed, marked so that buyers are not sent into it
-      fillable = unblocked.map((offer) => fitAdToCapacity(offer, capacity) || { ...offer, unavailable: true });
-    } catch (error) {
-      console.error('[p2p-offers] seller balance check failed:', error.message);
-    }
+    const notBlocked = (offer) => !blockedSet.has(String(offer.createdByUserId || ''));
+    const unblocked = listing.all.filter(notBlocked);
+    const fillable = listing.fillable.filter(notBlocked);
 
     const filtered = fillable
       .filter((offer) => {
@@ -4269,11 +4278,12 @@ app.get('/api/p2p/offers', async (req, res) => {
     let fundedAds = new Set();
     // judged on the ads as stored, not as cut down for display
     const shown = new Set(paginated.map((offer) => offer.id));
+    const pageKey = [...shown].sort().join(',');
     await Promise.all([
-      repos.getMerchantOrderStats(paginated.map((offer) => offer.createdByUserId))
+      offerListingCache.get(`stats|${pageKey}`, () => repos.getMerchantOrderStats(paginated.map((offer) => offer.createdByUserId)))
         .then((stats) => { merchantStats = stats; })
         .catch((error) => console.error('[p2p-offers] merchant order stats failed:', error.message)),
-      walletService.fundedSellAds(unblocked.filter((offer) => shown.has(offer.id)))
+      offerListingCache.get(`funded|${pageKey}`, () => walletService.fundedSellAds(unblocked.filter((offer) => shown.has(offer.id))))
         .then((funded) => { fundedAds = funded; })
         .catch((error) => console.error('[p2p-offers] escrow check failed:', error.message))
     ]);
