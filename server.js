@@ -576,6 +576,10 @@ app.use('/downloads', (req, res, next) => {
   // resolve a filename from the URL alone and fall back to a generic
   // ".bin" name without this — forces the real filename+extension everywhere.
   if (/\.apk$/i.test(req.path)) {
+    // Without this a missing app file would be answered with a web page, saved on the phone as an .apk.
+    if (!require('fs').existsSync(path.join(__dirname, 'public', 'downloads', path.basename(req.path)))) {
+      return res.status(404).type('text/plain').send('The app download is not available right now.');
+    }
     res.set('Content-Disposition', `attachment; filename="${path.basename(req.path)}"`);
   }
   next();

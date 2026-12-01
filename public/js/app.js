@@ -2026,7 +2026,8 @@
     fixHeaderLogo(); addHamburger(); addEarthVideo(); wirePairsTabs();
     fixFooter(); fixSecuritySection(); fixSecurityText(); autoSlideCarousel();
     fixAppSection(); hideBrokenElements(); applyLoggedInHomeUI();
-    wireTopNav(); wireWordmarks(); injectAppDownloadBanner();
+    wireTopNav(); wireWordmarks();
+    // injectAppDownloadBanner(); — off while there is no app file to download
     wireFAQ(); applyHomeHeroContent();
     // Build pairs section immediately (shows skeleton rows if no cache)
     buildMobileMarket();
