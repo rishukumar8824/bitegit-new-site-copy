@@ -19,6 +19,9 @@ function stripHtml(str) {
 // padding) silently truncates the payload, corrupting the image with no visible error
 // anywhere in the request/response cycle. Recognize and pass these through untouched.
 const DATA_IMAGE_URI_REGEX = /^data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/;
+// The same holds for the KYC face video. Stripping it removed the leading "data:",
+// so every video was thrown away before the route saw it.
+const DATA_VIDEO_URI_REGEX = /^data:video\/(mp4|webm|quicktime);base64,[A-Za-z0-9+/=]+$/;
 
 function sanitizeValue(input) {
   if (Array.isArray(input)) {
@@ -37,7 +40,7 @@ function sanitizeValue(input) {
   }
 
   if (typeof input === 'string') {
-    if (DATA_IMAGE_URI_REGEX.test(input)) {
+    if (DATA_IMAGE_URI_REGEX.test(input) || DATA_VIDEO_URI_REGEX.test(input)) {
       return input;
     }
     return stripHtml(input);
