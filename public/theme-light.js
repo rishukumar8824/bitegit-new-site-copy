@@ -158,7 +158,8 @@
   }
 
   /* ---------- artwork that has its own bright version ---------- */
-  // made by tools/make-light-art.py; keys are the end of the dark picture's address
+  // made by tools/make-light-art.py and tools/make-brand-art.py; keys are the end
+  // of the dark picture's address
   var LIGHT_ART = {
     'affiliate/banner.webp': 'affiliate-banner',
     'affiliate/H5-3x.webp': 'affiliate-banner-m',
@@ -178,6 +179,7 @@
     'about-us/floor-pc.png': 'about-floor',
     'about-us/secure-bc-new.png': 'about-secure-bg',
     'about-us/special-bc-new.png': 'about-special-bg',
+    'app/6423c485b2f84324b3824c3e1bd1c489.png': 'earn',
     'app/20be654c75644e5aa6101a0bfa338111.jpg': 'promo-20be654c',
     'app/2781183716154a3692654d33696d9b83.jpg': 'promo-27811837',
     'app/6bc870c149d54f1d93e043669f9523a9.jpg': 'promo-6bc870c1',
@@ -189,7 +191,7 @@
     if (!src || !/\/cdn\/|\/images\/brand\//.test(src)) return;
     var parts = src.split('?')[0].split('/');
     var name = LIGHT_ART[parts.slice(-2).join('/')];
-    if (name) img.setAttribute('src', '/images/light/' + name + '.webp');
+    if (name) img.setAttribute('src', '/images/light/' + name + '.webp?v=bx1');
   }
 
   /* ---------- stylesheets ---------- */

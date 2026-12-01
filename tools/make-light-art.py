@@ -3,7 +3,8 @@
     python3 tools/make-light-art.py
 
 Reads from public/, writes WebP files to public/images/light/. The file list here
-must match LIGHT_ART in public/theme-light.js.
+plus the one in tools/make-brand-art.py must match LIGHT_ART in public/theme-light.js.
+(Pictures that carry the Bitcovex mark have their bright version drawn by that script.)
 """
 from pathlib import Path
 
@@ -91,15 +92,6 @@ def sheen(rel, name):
     lum = rgb.mean(axis=2, keepdims=True)
     out = np.clip(SURFACE - (lum - lum.min()) * 0.35, 0, 1)
     save(name, out, a)
-
-
-def phone(cut, name, size, scale, offset):
-    """The see-through phone cut-out placed where the dark mobile picture has it."""
-    im = Image.open(PUBLIC / cut).convert('RGBA')
-    im = im.resize((round(im.width * scale), round(im.height * scale)), Image.LANCZOS)
-    page = Image.new('RGBA', size, (255, 255, 255, 255))
-    page.paste(im, offset, im)
-    save(name, np.asarray(page.convert('RGB')).astype(np.float64) / 255)
 
 
 # Outlines of the coin, the two figures and the three stands on the partner banner,
@@ -240,18 +232,13 @@ if __name__ == '__main__':
     sheen(land + 'light.png', 'affiliate-card')
     sheen(land + 'light-h5.png', 'affiliate-card-m')
 
-    render('cdn/imgs/ssr-web-index/referral/referral-home.webp', 'referral-home', fade_bottom=0.3)
-
     app = 'cdn/imgs/ssr-web-index/app/'
     backdrop(app + 'app_bg.png', 'download-bg', strength=0.9)
-    phone(app + 'app_screen_v2.png', 'download-phone-m', (1125, 1050), 1.0, (267, -30))
 
     hero('images/brand/hero-banner-desktop.webp', 'home-hero')
 
     home = 'cdn/imgs/index-web/home/'
-    render(home + 'shield_mobile.jpg', 'home-shield', threshold=0.2)
     backdrop(home + 'app_bg_v2.webp', 'home-app-bg', strength=0.9)
-    phone(home + 'app_screen_v4.webp', 'home-app-m', (1125, 1020), 1.09, (87, 0))
 
     render('cdn/imgs/market-web/how-to-buy/banner.webp', 'how-to-buy', threshold=0.14, fade_bottom=0.15)
 
@@ -261,7 +248,6 @@ if __name__ == '__main__':
     backdrop(about + 'secure-bc-new.png', 'about-secure-bg', strength=0.8)
     backdrop(about + 'special-bc-new.png', 'about-special-bg', strength=0.8)
 
-    for i, jpg in enumerate(['20be654c75644e5aa6101a0bfa338111', '2781183716154a3692654d33696d9b83',
-                             '6bc870c149d54f1d93e043669f9523a9', 'cf3616c3be9c4f16a9b7d13410a883d3',
+    for i, jpg in enumerate(['20be654c75644e5aa6101a0bfa338111', '6bc870c149d54f1d93e043669f9523a9', 'cf3616c3be9c4f16a9b7d13410a883d3',
                              'f93036ad0f7b4b54a0062a7dade174cd']):
         promo(APP + jpg + '.jpg', 'promo-' + jpg[:8])

@@ -113,14 +113,14 @@
         #cvx-desktop-pairs { display: none !important; }
         [data-cvx-html-more] { display: none !important; }
       }
-      /* Hide Bitbase Zendesk chat widget */
+      /* Hide the Zendesk chat widget */
       #launcher, [data-slot="zendesk_launcher"], [data-slot="zendesk_launcher_container"] { display: none !important; }
       iframe[title="Button to launch messaging window"] { display: none !important; }
     `;
     document.head.appendChild(s);
   }
 
-  // ── 2. MOBILE APP BANNER (like Bitbase top banner) ────────────────────────
+  // ── 2. MOBILE APP BANNER (top banner) ────────────────────────
   function addMobileAppBanner() {
     if (document.getElementById('cvx-app-banner')) return;
     if (window.innerWidth > 767) return;
@@ -181,7 +181,7 @@
       categoryBar.appendChild(cat);
     });
 
-    // Main tabs — no sub-tabs (match bitbase)
+    // Main tabs — no sub-tabs (reference layout)
     const TABS = ['Spot', 'Futures', 'TradFi', 'Volume Ranking >'];
     const tabBar = document.createElement('div');
     tabBar.style.cssText = 'display:flex;gap:0;padding:0 16px;overflow-x:auto;overflow-y:hidden;margin-bottom:0;border:none;outline:none;-webkit-overflow-scrolling:touch;width:100%;box-sizing:border-box;border-bottom:1px solid rgba(255,255,255,0.08);';
@@ -418,7 +418,7 @@
       return '$'+n.toFixed(6);
     };
 
-    // Update each row in-place — keep Bitbase HTML layout exactly as-is
+    // Update each row in-place — keep the page HTML layout exactly as-is
     dp.querySelectorAll('[style*="height: 64px"]').forEach(row => {
       // Identify coin by the /USDT quote slot
       const quoteEl = row.querySelector('[data-slot="quote"]');
@@ -1201,7 +1201,7 @@
       // Desktop: replace shield_v2.webp (dark/invisible) with shield_mobile.jpg (silver, visible)
       const desktopShield = document.querySelector('img[src*="shield_v2"]');
       if (desktopShield) {
-        desktopShield.src = '/cdn/imgs/index-web/home/shield_mobile.jpg';
+        desktopShield.src = '/cdn/imgs/index-web/home/shield_mobile.jpg?v=bx1';
         desktopShield.style.cssText = 'opacity:1!important;width:100%;height:auto;border-radius:8px;';
         // Also fix the aspect-square container that clips it
         const container = desktopShield.closest('[class*="aspect-square"]');
@@ -1258,7 +1258,7 @@
       wrap.style.cssText = 'width:100%;display:flex;justify-content:center;padding:12px 0 8px;';
       const img = document.createElement('img');
       img.id = 'cvx-mobile-shield';
-      img.src = '/cdn/imgs/index-web/home/shield_mobile.jpg';
+      img.src = '/cdn/imgs/index-web/home/shield_mobile.jpg?v=bx1';
       img.alt = 'Security Shield';
       img.style.cssText = 'display:block!important;width:220px;height:auto;border-radius:6px;';
       wrap.appendChild(img);
@@ -1285,7 +1285,7 @@
     document.body.appendChild(marker);
   }
 
-  // ── 16a. FOOTER ACCORDION (mobile — like Bitbase) ────────────────────────
+  // ── 16a. FOOTER ACCORDION (mobile) ────────────────────────
   function fixFooterAccordion() {
     if (document.getElementById('cvx-footer-accordion')) return;
     if (window.innerWidth > 767) return;
@@ -1507,7 +1507,7 @@
     const onTrade = /trade\.html/.test(location.href);
     if (!onTrade) return;
 
-    // ── Patch desktop TradingView widget (from trade.js) to use Bitbase colors ──
+    // ── Patch desktop TradingView widget (from trade.js) to use the site colors ──
     (function patchDesktopTV() {
       if (window._cvxTVPatched) return;
       window._cvxTVPatched = true;
