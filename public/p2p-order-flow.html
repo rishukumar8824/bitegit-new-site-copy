@@ -4155,6 +4155,7 @@
   }
 
   var _lastKnownStatus = '';
+  var _knownTags = {}; // order id -> the tag of the copy last received
   function startChatPoll() {
     stopChatPoll();
     _lastKnownStatus = currentOrder ? currentOrder.status : '';
@@ -4165,10 +4166,13 @@
       pollNewMessages();
       // Also check if order status changed (e.g. buyer paid, seller released)
       if (!currentOrder || !currentOrder.id) return;
-      fetch('/api/p2p/orders/' + currentOrder.id, { credentials: 'include' })
+      var watched = currentOrder.id;
+      fetch('/api/p2p/orders/' + watched + '?known=' + encodeURIComponent(_knownTags[watched] || ''), { credentials: 'include' })
         .then(function(r) { return r.ok ? r.json() : null; })
         .then(function(data) {
           if (!data) return;
+          if (data.tag) _knownTags[watched] = data.tag;
+          if (data.unchanged) return;
           var order = data.order || data;
           if (order.status && order.status !== _lastKnownStatus) {
             _lastKnownStatus = order.status;
@@ -4830,6 +4834,6 @@
     return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 </script>
-<script src="/bx/order-flow.js?v=20261130"></script>
+<script src="/bx/order-flow.js?v=20261201o"></script>
 <script src="js/app.js?v=20261128g" defer></script></body>
 </html>

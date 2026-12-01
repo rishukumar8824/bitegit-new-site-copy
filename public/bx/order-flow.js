@@ -184,15 +184,17 @@
   });
 
   // The full-screen chat watches the order itself. On the order pages it is checked here.
+  var known = {}; // order id -> the tag of the copy last received
   setInterval(function () {
     var chat = $('screen-chat');
     if (document.hidden || !hasOrder() || (chat && chat.style.display === 'flex' && !chat.classList.contains('of-docked'))) return;
     var s = status(), id = activeScreen();
     if (canceled(s) || done(s) || ORDER_SCREENS.indexOf(id) < 0) return;
     var orderId = currentOrder.id;
-    fetch('/api/p2p/orders/' + encodeURIComponent(orderId), { credentials: 'include' })
+    fetch('/api/p2p/orders/' + encodeURIComponent(orderId) + '?known=' + encodeURIComponent(known[orderId] || ''), { credentials: 'include' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
+        if (data && data.tag) known[orderId] = data.tag;
         var next = data && (data.order || data);
         if (!next || !next.status || !currentOrder || currentOrder.id !== orderId) return;
         // "paid" already shown here must not go back while the server catches up

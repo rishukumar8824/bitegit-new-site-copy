@@ -1,6 +1,9 @@
 require('dotenv').config();
 
 const { sendViaProvider } = require('./services/auth-email-service');
+const { createOtpCode, consumeOtp, passwordResetSendGate } = require('./lib/otp-guard');
+const { participantRole } = require('./lib/p2p-participants');
+const { pickSellerPaymentDetails } = require('./lib/p2p-payment-details');
 const { toPublicAd } = require('./lib/p2p-public-ad');
 const { registerSliderCaptcha } = require('./lib/slider-captcha');
 const { createAlertService } = require('./lib/alert-service');
@@ -86,6 +89,7 @@ const { createSocialFeedFallbackStore } = require('./modules/social-feed/fallbac
 const { createSocialFeedService } = require('./modules/social-feed/service');
 const { registerSocialFeedRoutes } = require('./routes/social-feed');
 const { registerAppMetaRoutes } = require('./routes/app-meta');
+const { registerAppUsageTracking, registerAppUsageRoutes } = require('./routes/app-usage');
 const { registerSupportAnswerRoutes } = require('./routes/support-answers');
 const { createP2POrderController } = require('./controllers/p2p-order-controller');
 const { createAdminStore } = require('./admin/services/admin-store');
@@ -519,9 +523,50 @@ app.use(function(req, res, next) {
   next();
 });
 
+// The admin panel keeps its own copy of the withdrawals and refreshes it after any change to one.
+app.use((req, res, next) => {
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && /withdraw/i.test(String(req.originalUrl || '').split('?')[0])) {
+    const changed = () => adminStore?.markWithdrawalsChanged?.();
+    changed();
+    res.on('finish', changed);
+  }
+  return next();
+});
+
 // Registered after that rewrite, so no spelling of a guarded address slips past it,
 // and before the sign-in routes so it can guard them.
 registerSliderCaptcha(app);
+
+// Which accounts download and use the Android app (see routes/app-usage.js). Both lookups only
+// read: they never renew or end anybody's sign-in.
+function signedInUserOfToken(token) {
+  try {
+    const claims = token ? tokenService.verifyAccessToken(token) : null;
+    if (!claims || String(claims.typ || 'access').toLowerCase() !== 'access' || claims.scope === 'admin') return null;
+    return toP2PRequestUser(claims);
+  } catch (_) {
+    return null;
+  }
+}
+const bearerOf = (req) => String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+registerAppUsageTracking(app, {
+  getCollections,
+  appUser: (req) => signedInUserOfToken(bearerOf(req)),
+  webVisitor: async (req) => {
+    const user = signedInUserOfToken(authMiddleware ? authMiddleware.extractAccessTokenFromRequest(req) : bearerOf(req));
+    if (user) return user;
+    const cookies = parseCookies(req);
+    const sessionToken = cookies[P2P_USER_COOKIE_NAME];
+    const session = sessionToken && repos ? await repos.getP2PUserSession(sessionToken) : null;
+    if (session && new Date(session.expiresAt).getTime() > Date.now()) return toP2PRequestUser(session);
+    const refresh = cookies[P2P_REFRESH_COOKIE_NAME];
+    try {
+      return refresh ? toP2PRequestUser(tokenService.verifyRefreshToken(refresh)) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+});
 
 app.use('/downloads', (req, res, next) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
@@ -762,6 +807,18 @@ function isValidAddressForNetwork(address, network) {
 
   return /^0x[a-fA-F0-9]{40}$/.test(rawAddress);
 }
+
+// Deposit requests may name more networks than withdrawals do: the app shows a USDT address on
+// each of these. TON addresses are followed by "#memo".
+const USDT_DEPOSIT_ONLY_NETWORKS = {
+  SOL: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/,
+  POL: /^0x[a-fA-F0-9]{40}$/,
+  ARB: /^0x[a-fA-F0-9]{40}$/,
+  AVAXC: /^0x[a-fA-F0-9]{40}$/,
+  TON: /^[A-Za-z0-9_-]{48}(#[A-Za-z0-9]{1,64})?$/,
+  MORPH: /^0x[a-fA-F0-9]{40}$/, // offered by the website's older deposit form
+  OPT: /^0x[a-fA-F0-9]{40}$/
+};
 
 async function getUsdtDepositConfigForUser() {
   const fallbackNetworks = [
@@ -1265,10 +1322,6 @@ function normalizeSignupContact(input) {
   return null;
 }
 
-function createOtpCode() {
-  return String(Math.floor(100000 + Math.random() * 900000));
-}
-
 async function trySendSignupEmailOtp(email, code) {
   if (!authEmailService || typeof authEmailService.sendSignupOtpEmail !== 'function') {
     return { delivered: false, reason: 'missing_email_provider_config' };
@@ -1427,7 +1480,6 @@ const resetPasswordEmailLimiter = createIpAttemptLimiter({
   maxAttempts: 8,
   windowMs: 15 * 60 * 1000
 });
-const MAX_RESET_OTP_ATTEMPTS = 5;
 
 // Guest support-chat tickets are looked up by ticketId with no login (by
 // design — a user without an account can still get support). That makes
@@ -1865,6 +1917,14 @@ function getParticipantsText(order) {
   return `${buyerName}, ${sellerName}`;
 }
 
+// Appeal photos are megabytes each and only the admin panel shows them: order lists and order
+// pages get the names without the pictures.
+function withoutAppealFiles(details) {
+  if (!details) return null;
+  if (!Array.isArray(details.attachments)) return details;
+  return { ...details, attachments: details.attachments.map(({ dataUrl, ...file }) => file) };
+}
+
 function normalizeOrderState(order) {
   if (!order) {
     return null;
@@ -1904,7 +1964,7 @@ function normalizeOrderState(order) {
     disputedBy: order.disputedBy || null,
     disputeReason: order.disputeReason || null,
     disputeStatus: order.disputeStatus || null,
-    appealDetails: order.appealDetails || null,
+    appealDetails: withoutAppealFiles(order.appealDetails),
     appealedByRole: order.appealedByRole || null,
     // a release has started and not yet finished; after two minutes the order may be appealed
     releasing: Boolean(order.releaseLock) && ['PAYMENT_SENT', 'PAID', 'DISPUTED'].includes(order.status),
@@ -1928,55 +1988,12 @@ function isParticipant(order, userId, p2pUser) {
   // Check direct userId fields
   if ([order.sellerUserId, order.buyerUserId, order.sellerId, order.buyerId].includes(userId)) return true;
 
-  // Fallback: match by username or email for legacy orders that may have stored differently
-  if (p2pUser) {
-    const myUsername = String(p2pUser.username || '').trim().toLowerCase();
-    const myEmail = String(p2pUser.email || '').trim().toLowerCase();
-    if (myUsername && Array.isArray(order.participants) &&
-      order.participants.some((p) => String(p.username || '').trim().toLowerCase() === myUsername)) return true;
-    if (myUsername && [order.sellerUsername, order.buyerUsername].some(
-      (u) => String(u || '').trim().toLowerCase() === myUsername)) return true;
-    if (myEmail && [order.sellerEmail, order.buyerEmail].some(
-      (e) => String(e || '').trim().toLowerCase() === myEmail)) return true;
-  }
-
-  return false;
+  // Orders stored differently in the past: see lib/p2p-participants
+  return Boolean(participantRole(order, { ...(p2pUser || {}), id: userId }));
 }
 
 function resolveMyRole(order, p2pUser) {
-  const myId = String(p2pUser?.id || '').trim();
-  const myName = String(p2pUser?.username || '').trim().toLowerCase();
-  const myEmail = String(p2pUser?.email || '').trim().toLowerCase();
-  const sellerMatches =
-    order.sellerUserId === myId ||
-    order.sellerId === myId ||
-    String(order.sellerUsername || '').trim().toLowerCase() === myName ||
-    String(order.sellerEmail || '').trim().toLowerCase() === myEmail ||
-    (Array.isArray(order.participants) && order.participants.some(
-      (p) => p.role === 'seller' && (
-        p.id === myId ||
-        String(p.username || '').trim().toLowerCase() === myName ||
-        String(p.email || '').trim().toLowerCase() === myEmail
-      )
-    ));
-  if (sellerMatches) {
-    return 'seller';
-  }
-
-  const buyerMatches =
-    order.buyerUserId === myId ||
-    order.buyerId === myId ||
-    String(order.buyerUsername || '').trim().toLowerCase() === myName ||
-    String(order.buyerEmail || '').trim().toLowerCase() === myEmail ||
-    (Array.isArray(order.participants) && order.participants.some(
-      (p) => p.role === 'buyer' && (
-        p.id === myId ||
-        String(p.username || '').trim().toLowerCase() === myName ||
-        String(p.email || '').trim().toLowerCase() === myEmail
-      )
-    ));
-
-  return buyerMatches ? 'buyer' : '';
+  return participantRole(order, p2pUser);
 }
 
 function addSystemMessage(order, text) {
@@ -1998,6 +2015,7 @@ function toClientMessages(messages) {
       createdAt: new Date(msg.createdAt).toISOString()
     };
     if (msg.imageBase64) m.imageBase64 = msg.imageBase64;
+    if (msg.imageUrl) m.imageUrl = msg.imageUrl;
     if (msg.isPaymentProof) m.isPaymentProof = true;
     if (msg.role) m.role = msg.role; // 'buyer' | 'seller' | undefined=all
     if (msg.senderRole) m.senderRole = msg.senderRole;
@@ -2314,9 +2332,18 @@ app.post('/api/p2p/forgot-password', async (req, res) => {
   if (!email || !email.includes('@')) return res.status(400).json({ message: 'Valid email required.' });
   try {
     const credential = await repos.getP2PCredential(email);
+    // Same per-address limit as the app's reset page, applied to known and unknown addresses alike
+    const active = await repos.getSignupOtp(email, { purpose: 'p2p_password_reset' });
+    const verdict = passwordResetSendGate(email, {
+      hasActiveCode: Boolean(active) && new Date(active.expiresAt).getTime() > Date.now()
+    });
+    if (verdict.status === 'limit') {
+      res.setHeader('Retry-After', String(verdict.retryAfterSeconds));
+      return res.status(429).json({ message: 'Too many codes requested for this email. Please try again later.', retryAfterSeconds: verdict.retryAfterSeconds });
+    }
     // Always return success to avoid email enumeration
-    if (credential && authEmailService) {
-      const code = String(Math.floor(100000 + Math.random() * 900000));
+    if (verdict.status === 'send' && credential && authEmailService) {
+      const code = createOtpCode();
       await repos.upsertSignupOtp(email, { code, type: 'email', attempts: 0, expiresAt: new Date(Date.now() + 10 * 60 * 1000), payload: {} }, { purpose: 'p2p_password_reset' });
       await authEmailService.sendForgotPasswordOtpEmail(email, code, { expiresInMinutes: 10 }).catch(() => {});
     }
@@ -2344,21 +2371,16 @@ app.post('/api/p2p/reset-password', async (req, res) => {
   }
 
   try {
-    const otp = await repos.getSignupOtp(email, { purpose: 'p2p_password_reset' });
-    if (!otp || new Date(otp.expiresAt) < new Date()) {
-      return res.status(400).json({ message: 'Invalid or expired reset code.' });
-    }
-    if (Number(otp.attempts || 0) >= MAX_RESET_OTP_ATTEMPTS) {
-      await repos.deleteSignupOtp(email, { purpose: 'p2p_password_reset' });
-      return res.status(400).json({ message: 'Too many incorrect attempts. Please request a new reset code.' });
-    }
-    if (otp.code !== code) {
-      await repos.incrementSignupOtpAttempts(email, { purpose: 'p2p_password_reset' });
-      return res.status(400).json({ message: 'Invalid or expired reset code.' });
+    const otp = await consumeOtp(repos, email, code, 'p2p_password_reset');
+    if (!otp.ok) {
+      return res.status(400).json({
+        message: otp.reason === 'too_many'
+          ? 'Too many incorrect attempts. Please request a new reset code.'
+          : 'Invalid or expired reset code.'
+      });
     }
     const hash = repos.hashPassword(newPassword);
     await repos.updateP2PCredentialPassword(email, hash);
-    await repos.deleteSignupOtp(email, { purpose: 'p2p_password_reset' });
     return res.json({ message: 'Password reset successfully. Please login.' });
   } catch (error) {
     return res.status(500).json({ message: 'Server error.' });
@@ -3325,7 +3347,8 @@ app.post(
       return res.status(503).json({ message: 'Deposit service is not available right now.' });
     }
 
-    const coin = String(req.body.coin || '').trim().toUpperCase();
+    // the website's older deposit form sends the page title ("Deposit USDT") as the coin
+    const coin = String(req.body.coin || '').trim().toUpperCase().replace(/^DEPOSIT\s+/, '');
     const network = String(req.body.network || req.body.chain || '').trim().toUpperCase();
     const amount = Number(req.body.amount);
     const address = String(req.body.address || '').trim();
@@ -3336,8 +3359,12 @@ app.post(
     const requestIp = getRequestIp(req);
 
     if (coin === 'USDT') {
-      const normalizedNetwork = normalizeUsdtNetwork(network);
-      if (!isValidAddressForNetwork(address, normalizedNetwork)) {
+      const depositOnly = Object.prototype.hasOwnProperty.call(USDT_DEPOSIT_ONLY_NETWORKS, network);
+      const normalizedNetwork = depositOnly ? network : normalizeUsdtNetwork(network);
+      const valid = depositOnly
+        ? USDT_DEPOSIT_ONLY_NETWORKS[network].test(address)
+        : isValidAddressForNetwork(address, normalizedNetwork);
+      if (!valid) {
         return res.status(400).json({
           message: `Invalid ${normalizedNetwork} deposit address format.`
         });
@@ -4406,11 +4433,11 @@ app.get('/api/p2p/payment-methods', requiresP2PUser, async (req, res) => {
 
 app.post('/api/p2p/payment-methods', requiresP2PUser, async (req, res) => {
   try {
-    const { type, nickname, upiId, bankName, accountNumber, ifsc, accountHolder, details } = req.body;
+    const { type, nickname, upiId, bankName, accountNumber, ifsc, accountHolder, accountType, bankBranch, details } = req.body;
     if (!type) return res.status(400).json({ message: 'type is required.' });
     const existing = await repos.listPaymentMethods(req.p2pUser.userId);
     if (existing.length >= 20) return res.status(400).json({ message: 'Max 20 payment methods allowed.' });
-    const method = await repos.addPaymentMethod(req.p2pUser.userId, { type, nickname, upiId, bankName, accountNumber, ifsc, accountHolder, details });
+    const method = await repos.addPaymentMethod(req.p2pUser.userId, { type, nickname, upiId, bankName, accountNumber, ifsc, accountHolder, accountType, bankBranch, details });
     return res.json({ method });
   } catch (e) { return res.status(500).json({ message: 'Server error.' }); }
 });
@@ -5148,8 +5175,20 @@ app.post('/api/admin/p2p/orders/:orderId/admin-reply', requiresAdminSession, asy
 
 // ── Merchant Application: Admin list all ──
 app.get('/api/admin/merchant-applications', requiresAdminSession, (req, res) => {
-  const list = Array.from(merchantApplications.values()).sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt));
+  // photos are megabytes together and shown one at a time: see the photo route below
+  const list = Array.from(merchantApplications.values())
+    .sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt))
+    .map(({ photoBase64, ...application }) => ({ ...application, hasPhoto: Boolean(photoBase64) }));
   return res.json({ success: true, applications: list });
+});
+
+app.get('/api/admin/merchant-applications/:appId/photo', requiresAdminSession, (req, res) => {
+  const stored = String(merchantApplications.get(String(req.params.appId || ''))?.photoBase64 || '');
+  const photo = /^data:(image\/(?:png|jpe?g|webp|gif));base64,([A-Za-z0-9+/=\s]+)$/i.exec(stored);
+  if (!photo) return res.status(404).json({ message: 'No photo for this application.' });
+  res.set('Cache-Control', 'private, max-age=300');
+  res.set('X-Content-Type-Options', 'nosniff');
+  return res.type(photo[1].toLowerCase()).send(Buffer.from(photo[2], 'base64'));
 });
 
 // ── Admin: Fix security deposits for all approved merchants ──
@@ -5589,8 +5628,8 @@ app.post('/api/admin/users/:userId/buy-restriction', requiresAdminSession, async
 });
 
 // ── Admin: Get merchant badge status + P2P stats for a specific user ──
-app.get('/api/admin/users/:userId/merchant-badge', requiresAdminSession, async (req, res) => {
-  const targetUserId = String(req.params.userId || '').trim();
+// The application that speaks for a user: an approved one first, then the newest.
+function bestMerchantApplication(targetUserId) {
   let best = null;
   for (const [, app] of merchantApplications) {
     if (String(app.userId) !== targetUserId) continue;
@@ -5601,17 +5640,36 @@ app.get('/api/admin/users/:userId/merchant-badge', requiresAdminSession, async (
     const t2 = best.reviewedAt ? new Date(best.reviewedAt).getTime() : new Date(best.submittedAt || 0).getTime();
     if (t1 > t2) best = app;
   }
+  return best;
+}
+
+// Badges for a whole page of users in one request, from the applications already in memory.
+app.get('/api/admin/merchant-badges', requiresAdminSession, (req, res) => {
+  const ids = String(req.query.ids || '').split(',').map((id) => id.trim()).filter(Boolean).slice(0, 200);
+  const badges = {};
+  for (const id of ids) {
+    const best = bestMerchantApplication(id);
+    if (best && best.status === 'approved' && best.assignedBadge) badges[id] = best.assignedBadge;
+  }
+  return res.json({ badges });
+});
+
+app.get('/api/admin/users/:userId/merchant-badge', requiresAdminSession, async (req, res) => {
+  const targetUserId = String(req.params.userId || '').trim();
+  const best = bestMerchantApplication(targetUserId);
 
   // Fetch P2P stats + security deposit for admin context
   let securityDeposit = 0, totalOrders = 0, completedOrders = 0, completionRate = 0;
   try {
     const cols = getCollections();
     // Security deposit from p2pCredentials
-    const cred = await cols.p2pCredentials.findOne({ $or: [{ userId: targetUserId }, { id: targetUserId }] });
+    const [cred, orders] = await Promise.all([
+      cols.p2pCredentials.findOne({ $or: [{ userId: targetUserId }, { id: targetUserId }] }),
+      // Order stats
+      cols.p2pOrders.find({ $or: [{ sellerUserId: targetUserId }, { buyerUserId: targetUserId }] },
+        { projection: { _id: 0, status: 1 } }).toArray()
+    ]);
     if (cred) securityDeposit = Number(cred?.merchant?.depositLocked || 0) || 0;
-    // Order stats
-    const orders = await cols.p2pOrders.find({ $or: [{ sellerUserId: targetUserId }, { buyerUserId: targetUserId }] },
-      { projection: { _id: 0, status: 1 } }).toArray();
     totalOrders = orders.length;
     completedOrders = orders.filter(o => ['RELEASED', 'COMPLETED'].includes(String(o.status || '').toUpperCase())).length;
     completionRate = totalOrders > 0 ? Math.round((completedOrders / totalOrders) * 100) : 0;
@@ -5798,25 +5856,35 @@ app.get('/api/p2p/orders/:orderId', requiresP2PUser, async (req, res) => {
       return res.status(403).json({ message: 'Only buyer and seller can access this order.' });
     }
 
-    const myUserId = req.p2pUser.id;
-    const myUsername = String(req.p2pUser.username || '').trim().toLowerCase();
-    const sellerMatches =
-      order.sellerUserId === myUserId ||
-      order.sellerId === myUserId ||
-      String(order.sellerUsername || '').trim().toLowerCase() === myUsername ||
-      (Array.isArray(order.participants) && order.participants.some(
-        (p) => p.role === 'seller' && (p.id === myUserId || String(p.username || '').trim().toLowerCase() === myUsername)
-      ));
-    const myRole = sellerMatches ? 'seller' : 'buyer';
+    const myRole = resolveMyRole(order, req.p2pUser) || 'buyer';
 
-    return res.json({
-      order: {
-        ...normalizeOrderState(order),
-        paymentProof: getPaymentProof(order),
-        myRole,
-        messages: toClientMessages(order.messages || [])
+    // Shown only to the two sides, and only while the order is still open. Orders created before
+    // the account was stored on them look it up from the seller's saved methods.
+    let sellerPaymentDetails = null;
+    if (['CREATED', 'PENDING', 'PAID', 'PAYMENT_SENT', 'DISPUTED'].includes(order.status)) {
+      sellerPaymentDetails = order.sellerPaymentDetails || null;
+      const sellerId = String(order.sellerUserId || order.sellerId || '').trim();
+      if (!sellerPaymentDetails && sellerId) {
+        sellerPaymentDetails = pickSellerPaymentDetails(await repos.listPaymentMethods(sellerId), order.paymentMethod);
       }
-    });
+    }
+
+    const view = {
+      ...normalizeOrderState(order),
+      paymentProof: getPaymentProof(order),
+      myRole,
+      sellerPaymentDetails,
+      sellerTerms: order.sellerTerms || '',
+      sellerQrCode: order.sellerQrCode || '',
+      messages: toClientMessages(order.messages || [])
+    };
+    // A page that watches an order sends back the tag it last got. While nothing but the clock has
+    // changed it gets a few bytes instead of the whole order with its chat photos.
+    const tag = crypto.createHash('sha1').update(JSON.stringify({ ...view, remainingSeconds: 0 })).digest('base64url');
+    if (String(req.query.known || '') === tag) {
+      return res.json({ unchanged: true, tag, remainingSeconds: view.remainingSeconds });
+    }
+    return res.json({ order: view, tag });
   } catch (error) {
     return res.status(500).json({ message: 'Server error while fetching order.' });
   }
@@ -5926,10 +5994,14 @@ app.post('/api/p2p/orders/:orderId/cancel-appeal', requiresP2PUser, async (req, 
     const myId = req.p2pUser.id;
     const myUsername = String(req.p2pUser.username || '').trim().toLowerCase();
     const myEmail = String(req.p2pUser.email || '').trim().toLowerCase();
-    const isAppealOwner =
-      order.appealedByUserId === myId ||
-      (myUsername && String(order.appealedByUsername || order.disputedBy || '').trim().toLowerCase() === myUsername) ||
-      (myEmail && String(order.appealedByEmail || '').trim().toLowerCase() === myEmail);
+    // Usernames can repeat between accounts: a name only counts for an old appeal that stored
+    // neither an id nor an email, and only from one of the two sides of the order.
+    const ownerId = String(order.appealedByUserId || '').trim();
+    const ownerEmail = String(order.appealedByEmail || '').trim().toLowerCase();
+    const ownerName = String(order.appealedByUsername || order.disputedBy || '').trim().toLowerCase();
+    const isAppealOwner = ownerId || ownerEmail
+      ? Boolean((ownerId && ownerId === myId) || (ownerEmail && ownerEmail === myEmail))
+      : Boolean(myUsername && ownerName === myUsername && isParticipant(order, myId, req.p2pUser));
     if (!isAppealOwner) {
       return res.status(403).json({ message: 'Only the user who raised the appeal can cancel it.' });
     }
@@ -6451,7 +6523,7 @@ app.post('/api/admin/wallet/withdrawals/:requestId/review', requiresAdminSession
     });
 
     // Send withdrawal success email if approved
-    if (normalizedDecision === 'APPROVED') {
+    if (normalizedDecision === 'APPROVED' && !withdrawal.unchanged) {
       try {
         const emailService = req.app.get('authEmailService');
         if (emailService && withdrawal.userId) {
@@ -6474,9 +6546,11 @@ app.post('/api/admin/wallet/withdrawals/:requestId/review', requiresAdminSession
     }
 
     return res.json({
-      message: normalizedDecision === 'APPROVED'
-        ? 'Withdrawal approved successfully.'
-        : 'Withdrawal rejected. Funds returned to user.',
+      message: withdrawal.unchanged
+        ? `Withdrawal was already ${withdrawal.status}. The balance was not changed.`
+        : normalizedDecision === 'APPROVED'
+          ? 'Withdrawal approved successfully.'
+          : 'Withdrawal rejected. Funds returned to user.',
       withdrawal
     });
   } catch (error) {
@@ -6524,6 +6598,9 @@ app.post('/api/admin/wallet/deposits/:depositId/review', requiresAdminSession, a
   if (!['APPROVED', 'REJECTED'].includes(normalizedDecision)) {
     return res.status(400).json({ message: 'decision must be APPROVED or REJECTED.' });
   }
+  if (normalizedDecision === 'APPROVED' && !walletService) {
+    return res.status(503).json({ message: 'Wallet service not ready' });
+  }
   try {
     const deposit = await adminStore.reviewDeposit(
       depositId,
@@ -6532,20 +6609,25 @@ app.post('/api/admin/wallet/deposits/:depositId/review', requiresAdminSession, a
       { id: 'admin', role: 'admin' }
     );
 
-    // Credit wallet if approved
-    if (normalizedDecision === 'APPROVED' && walletService) {
-      await walletService.creditAvailable(deposit.userId, Number(deposit.amount || 0), {
+    // Credit wallet if approved. Approving again (double click, second admin, retry after an
+    // error) reaches this too, so the credit itself is keyed and can only be written once.
+    let credited = false;
+    if (normalizedDecision === 'APPROVED' && deposit.creditRequired === true) {
+      const txHash = String(deposit.txHash || '').trim();
+      const credit = await walletService.creditAvailable(deposit.userId, Number(deposit.amount || 0), {
         type: 'deposit',
-        currency: String(deposit.coin || 'USDT').toUpperCase(),
+        currency: 'USDT', // reviewDeposit lets nothing else through
         referenceId: deposit.id,
+        onceKey: txHash.length >= 32 ? `deposit_tx:${txHash}` : `deposit:${deposit.id}`,
         metadata: { source: 'admin_deposit_approval' }
       });
+      credited = !credit?.alreadyApplied;
 
       // One-time first-deposit bonus: deposit >= DEPOSIT_BONUS_THRESHOLD_USDT unlocks a
       // single DEPOSIT_BONUS_AMOUNT_USDT credit per user, ever. Amount is compared in
       // USDT terms only (non-USDT deposits don't currently qualify — no FX conversion here).
       try {
-        const depositCoin = String(deposit.coin || 'USDT').toUpperCase();
+        const depositCoin = String(deposit.coin || 'USDT').toUpperCase().replace(/^DEPOSIT\s+/, '');
         const depositAmount = Number(deposit.amount || 0);
         if (depositCoin === 'USDT' && depositAmount >= DEPOSIT_BONUS_THRESHOLD_USDT) {
           const cols = getCollections();
@@ -6584,7 +6666,7 @@ app.post('/api/admin/wallet/deposits/:depositId/review', requiresAdminSession, a
     }
 
     // Send deposit success email
-    if (normalizedDecision === 'APPROVED') {
+    if (credited) {
       try {
         const emailService = req.app.get('authEmailService');
         const userEmail = deposit.email;
@@ -6600,9 +6682,12 @@ app.post('/api/admin/wallet/deposits/:depositId/review', requiresAdminSession, a
     }
 
     return res.json({
-      message: normalizedDecision === 'APPROVED'
-        ? 'Deposit approved and credited to user wallet.'
-        : 'Deposit request rejected.',
+      message: normalizedDecision !== 'APPROVED'
+        ? 'Deposit request rejected.'
+        : credited
+          ? 'Deposit approved and credited to user wallet.'
+          : 'This deposit was already approved. The balance was not changed.',
+      credited,
       deposit
     });
   } catch (error) {
@@ -6880,20 +6965,16 @@ app.post('/api/admin/auth/logout', requiresAdminSession, async (req, res) => {
 app.get('/api/admin/dashboard/overview', requiresAdminSession, async (req, res) => {
   try {
     if (!adminStore) return res.json({ totalUsers: 0, activeOrders: 0, pendingKyc: 0, pendingWithdrawals: 0, totalVolume: 0, revenue: 0 });
-    const [usersPayload, depositsPayload, withdrawalsPayload] = await Promise.allSettled([
+    const [usersPayload, depositsPayload, withdrawalsPayload, kycPayload] = await Promise.allSettled([
       adminStore.listUsers({ limit: 1 }),
       adminStore.listDeposits({ limit: 1, status: 'pending' }),
-      adminStore.listWithdrawals({ limit: 1, status: 'PENDING' })
+      adminStore.listWithdrawals({ limit: 1, status: 'PENDING' }),
+      adminStore.listUsers({ kycStatus: 'PENDING_REVIEW', limit: 1 })
     ]);
     const totalUsers = usersPayload.status === 'fulfilled' ? (usersPayload.value?.total || 0) : 0;
     const pendingDeposits = depositsPayload.status === 'fulfilled' ? (depositsPayload.value?.total || 0) : 0;
     const pendingWithdrawals = withdrawalsPayload.status === 'fulfilled' ? (withdrawalsPayload.value?.total || 0) : 0;
-    // KYC pending count
-    let pendingKyc = 0;
-    try {
-      const kycUsers = await adminStore.listUsers({ kycStatus: 'PENDING_REVIEW', limit: 1 });
-      pendingKyc = kycUsers?.total || 0;
-    } catch (_) {}
+    const pendingKyc = kycPayload.status === 'fulfilled' ? (kycPayload.value?.total || 0) : 0;
     return res.json({
       totalUsers, pendingKyc, pendingDeposits, pendingWithdrawals,
       activeOrders: 0, totalVolume: 0, revenue: 0,
@@ -6989,6 +7070,9 @@ app.post('/api/admin/users/:userId/deposit', requiresAdminSession, async (req, r
       return res.status(400).json({ message: 'Valid amount required' });
     }
     const userId = String(req.params.userId || '').trim();
+    if (String(coin || 'USDT').trim().toUpperCase() !== 'USDT') {
+      return res.status(400).json({ message: 'The wallet holds USDT only. Convert the amount to USDT first.' });
+    }
     await walletService.ensureWallet(userId, { username: userId });
     const wallet = await walletService.adminAdjustBalance(userId, depositAmount, note, {
       type: 'admin_deposit',
@@ -7005,6 +7089,9 @@ app.post('/api/admin/users/:userId/adjust-balance', requiresAdminSession, async 
     if (!adminStore) return res.status(503).json({ message: 'Store not ready' });
     const { amount, reason, coin = 'USDT', type } = req.body;
     if (amount == null) return res.status(400).json({ message: 'amount required' });
+    if (String(coin || 'USDT').trim().toUpperCase() !== 'USDT') {
+      return res.status(400).json({ message: 'The wallet holds USDT only. Convert the amount to USDT first.' });
+    }
     const isDebit = type === 'debit' || type === 'SUBTRACT' || type === 'subtract' || Number(amount) < 0;
     const adjustAmount = isDebit ? -Math.abs(Number(amount)) : Math.abs(Number(amount));
     const result = await adminStore.adjustUserBalance(req.params.userId, adjustAmount, reason || 'admin adjustment', coin);
@@ -8093,6 +8180,11 @@ async function boot() {
     });
 
     registerAppMetaRoutes(app, {
+      requiresAdminSession,
+      getCollections
+    });
+
+    registerAppUsageRoutes(app, {
       requiresAdminSession,
       getCollections
     });

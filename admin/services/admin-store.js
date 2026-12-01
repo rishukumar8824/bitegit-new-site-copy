@@ -701,7 +701,12 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       throw new Error('Missing session');
     }
 
-    const session = await adminSessionsV2.findOne({ id: sessionId });
+    // asked together: every extra trip to the database is a wait on every admin page
+    const tokenAdminId = String(decoded?.sub || '').trim();
+    const [session, tokenAdmin] = await Promise.all([
+      adminSessionsV2.findOne({ id: sessionId }),
+      tokenAdminId ? getAdminById(tokenAdminId) : null
+    ]);
     if (!session || session.revokedAt) {
       throw new Error('Session revoked');
     }
@@ -712,16 +717,9 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       throw new Error('Session expired');
     }
 
-    await adminSessionsV2.updateOne(
-      { id: session.id },
-      {
-        $set: {
-          lastSeenAt: new Date()
-        }
-      }
-    );
+    adminSessionsV2.updateOne({ id: session.id }, { $set: { lastSeenAt: new Date() } }).catch(() => {});
 
-    const admin = await getAdminById(session.adminId);
+    const admin = tokenAdmin && tokenAdmin.id === session.adminId ? tokenAdmin : await getAdminById(session.adminId);
     if (!admin || String(admin.status || '').toUpperCase() !== 'ACTIVE') {
       throw new Error('Admin inactive');
     }
@@ -852,10 +850,12 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       .find(query, { projection: { email: 1, role: 1, updatedAt: 1, createdAt: 1, lastActiveAt: 1, kycStatus: 1 } })
       .sort({ updatedAt: -1 });
 
-    const credentials = requiresPostFilter
-      ? await baseCursor.toArray()
-      : await baseCursor.skip(skip).limit(limit).toArray();
-    const totalBase = requiresPostFilter ? credentials.length : await p2pCredentials.countDocuments(query);
+    const [credentials, counted] = await Promise.all([
+      // one batch: the default of 101 rows made a second trip to the database
+      requiresPostFilter ? baseCursor.batchSize(10000).toArray() : baseCursor.skip(skip).limit(limit).toArray(),
+      requiresPostFilter ? null : p2pCredentials.countDocuments(query)
+    ]);
+    const totalBase = requiresPostFilter ? credentials.length : counted;
     const userIds = credentials.map((item) => makeP2PUserId(item.email));
 
     const [profiles, walletRows] = await Promise.all([
@@ -936,11 +936,13 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       return null;
     }
 
-    const profile = await adminUserProfiles.findOne({ userId: normalizedUserId });
-    let email = String(profile?.email || '').trim().toLowerCase();
-
     // Find the credential: by the userId stored on it first (indexed, fast), then by email.
-    let credential = await p2pCredentials.findOne({ userId: normalizedUserId });
+    const [profile, byId] = await Promise.all([
+      adminUserProfiles.findOne({ userId: normalizedUserId }),
+      p2pCredentials.findOne({ userId: normalizedUserId })
+    ]);
+    let email = String(profile?.email || '').trim().toLowerCase();
+    let credential = byId;
     if (!credential && email) credential = await p2pCredentials.findOne({ email });
     if (credential && !email) email = String(credential.email || '').trim().toLowerCase();
     // Last resort: userId is derived from the email, so scan for a match.
@@ -953,10 +955,15 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       }
     }
 
-    const wallet = await wallets.findOne({ userId: normalizedUserId });
-    const p2pOrderCount = await p2pOrders.countDocuments({ $or: [{ buyerUserId: normalizedUserId }, { sellerUserId: normalizedUserId }] });
-    const tradeOrderCount = await tradeOrders.countDocuments({ userId: normalizedUserId });
-    const kycRequest = await loadKycRequestLight(normalizedUserId);
+    const [wallet, p2pOrderCount, tradeOrderCount, kycRequest, savedMethods] = await Promise.all([
+      wallets.findOne({ userId: normalizedUserId }),
+      p2pOrders.countDocuments({ $or: [{ buyerUserId: normalizedUserId }, { sellerUserId: normalizedUserId }] }),
+      tradeOrders.countDocuments({ userId: normalizedUserId }),
+      loadKycRequestLight(normalizedUserId),
+      repos && typeof repos.listPaymentMethods === 'function'
+        ? repos.listPaymentMethods(normalizedUserId).catch(() => [])
+        : []
+    ]);
 
     // p2pCredentials.kycStatus is the real source of truth (same rule as listUsers).
     const kycStatus = String(credential?.kycStatus || profile?.kycStatus || 'NOT_SUBMITTED').toUpperCase();
@@ -967,16 +974,11 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
     ).trim();
     const iso = (v) => (v ? toDate(v).toISOString() : null);
 
-    let paymentMethods = [];
-    if (repos && typeof repos.listPaymentMethods === 'function') {
-      try {
-        paymentMethods = (await repos.listPaymentMethods(normalizedUserId)).map((m) => {
-          const out = { ...m };
-          delete out._id;
-          return out;
-        });
-      } catch (_err) { paymentMethods = []; }
-    }
+    const paymentMethods = savedMethods.map((m) => {
+      const out = { ...m };
+      delete out._id;
+      return out;
+    });
 
     return {
       userId: normalizedUserId,
@@ -1426,9 +1428,9 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
   }
 
   async function getWalletOverview() {
-    await syncWithdrawalRequestsToAdmin();
+    await syncWithdrawalsIfNeeded();
 
-    const [walletAgg] = await wallets
+    const walletTotals = wallets
       .aggregate([
         {
           $group: {
@@ -1444,13 +1446,13 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
         }
       ])
       .toArray();
-
-    const [withdrawalAgg] = await adminWithdrawals
+    const pendingTotals = adminWithdrawals
       .aggregate([
         { $match: { status: 'PENDING' } },
         { $group: { _id: null, pendingAmount: { $sum: '$amount' }, pendingCount: { $sum: 1 } } }
       ])
       .toArray();
+    const [[walletAgg], [withdrawalAgg]] = await Promise.all([walletTotals, pendingTotals]);
 
     return {
       totalBalance: toNumber(walletAgg?.totalBalance, 0),
@@ -1469,8 +1471,10 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       query.status = status;
     }
 
-    const rows = await adminDeposits.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit).toArray();
-    const total = await adminDeposits.countDocuments(query);
+    const [rows, total] = await Promise.all([
+      adminDeposits.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit).toArray(),
+      adminDeposits.countDocuments(query)
+    ]);
     return { page, limit, total, deposits: rows };
   }
 
@@ -1493,6 +1497,8 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
           { proofUrl: { $exists: true, $ne: '' } }
         ]
       })
+      // the payment screenshot is megabytes per row and the history pages do not show it
+      .project({ proofUrl: 0 })
       .sort({ createdAt: -1 })
       .limit(limit)
       .toArray();
@@ -1506,7 +1512,6 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       network: String(row.network || row.chain || '').trim().toUpperCase(),
       address: String(row.address || row.depositAddress || row.toAddress || '').trim(),
       txHash: String(row.txHash || row.txid || '').trim(),
-      proofUrl: String(row.proofUrl || '').trim(),
       status: String(row.status || 'PENDING').trim().toUpperCase(),
       type: String(row.type || 'ONCHAIN').trim().toUpperCase(),
       reason: String(row.reviewReason || '').trim(),
@@ -1540,9 +1545,33 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       return existing;
     }
 
+    if (normalizedDecision === 'COMPLETED') {
+      // The wallet holds one USDT balance, so any other coin would be credited as the same number of USDT.
+      // older website requests were saved as "DEPOSIT USDT"
+      const coin = String(existing.coin || existing.currency || 'USDT').trim().toUpperCase().replace(/^DEPOSIT\s+/, '');
+      if (coin !== 'USDT') {
+        throw Object.assign(
+          new Error(`${coin} deposits cannot be approved yet: only USDT can be credited. The request has not been changed.`),
+          { status: 400 }
+        );
+      }
+      const txHash = normalizeTxHash(existing.txHash);
+      if (txHash) {
+        const twin = await adminDeposits.findOne({
+          id: { $ne: normalizedDepositId },
+          status: 'COMPLETED',
+          txHash: { $in: [txHash, String(existing.txHash).trim()] }
+        });
+        if (twin) {
+          throw Object.assign(new Error(`This transaction hash was already credited (deposit ${twin.id}).`), { status: 409 });
+        }
+      }
+    }
+
     const now = new Date();
     const result = await adminDeposits.findOneAndUpdate(
-      { id: normalizedDepositId },
+      // only the review that still sees the old status may change it
+      { id: normalizedDepositId, status: existing.status },
       {
         $set: {
           status: normalizedDecision,
@@ -1550,7 +1579,9 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
           reviewedByRole: String(actor.role || '').trim(),
           reviewReason: String(reason || ''),
           reviewedAt: now,
-          updatedAt: now
+          updatedAt: now,
+          // marks that this approval owes a wallet credit; older completed rows never get it
+          ...(normalizedDecision === 'COMPLETED' ? { creditRequired: true } : {})
         }
       },
       { returnDocument: 'after' }
@@ -1558,17 +1589,41 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
 
     const _doc = result?.value ?? result;
     if (!_doc) {
-      throw new Error('Deposit request not found');
+      const latest = await adminDeposits.findOne({ id: normalizedDepositId });
+      if (latest && String(latest.status || '').trim().toUpperCase() === normalizedDecision) {
+        return latest;
+      }
+      throw Object.assign(new Error('This deposit was just reviewed by someone else. Refresh and check it.'), { status: 409 });
     }
 
     return _doc;
+  }
+
+  // A real chain transaction hash or signature. Short or free text values are not treated as one.
+  function normalizeTxHash(value) {
+    const text = String(value || '').trim();
+    if (text.length < 32 || /\s/.test(text)) return '';
+    return /^(0x)?[0-9a-f]{64}$/i.test(text) ? text.toLowerCase() : text;
+  }
+
+  // one create at a time per user, so a double tap cannot slip past the duplicate check
+  const depositCreateQueue = new Map();
+  function createDepositRequest(input = {}) {
+    const key = String(input.userId || '').trim();
+    const run = (depositCreateQueue.get(key) || Promise.resolve()).then(() => insertDepositRequest(input));
+    const tail = run.catch(() => {});
+    depositCreateQueue.set(key, tail);
+    tail.then(() => {
+      if (depositCreateQueue.get(key) === tail) depositCreateQueue.delete(key);
+    });
+    return run;
   }
 
   // POST /api/deposits (server.js) calls this — was referenced there but never actually
   // defined/exported here, so every user-submitted deposit request 503'd. proofUrl can be
   // a real URL or (as the Android/web clients send it) a base64 data: URI of a payment
   // screenshot — stored as-is so admin-dashboard.js can render it directly in an <img>.
-  async function createDepositRequest(input = {}) {
+  async function insertDepositRequest(input = {}) {
     const userId = String(input.userId || '').trim();
     if (!userId) {
       throw new Error('userId is required');
@@ -1588,7 +1643,7 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       network: String(input.network || '').trim().toUpperCase(),
       address: String(input.address || '').trim(),
       amount,
-      txHash: String(input.txHash || '').trim(),
+      txHash: normalizeTxHash(input.txHash) || String(input.txHash || '').trim(),
       proofUrl: String(input.proofUrl || '').trim(),
       type: 'ONCHAIN',
       source: 'api.deposits',
@@ -1597,12 +1652,49 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       createdAt: new Date(),
       updatedAt: new Date()
     };
+    const txHash = normalizeTxHash(input.txHash);
+    const duplicate = await adminDeposits.findOne(
+      txHash
+        ? { txHash: { $in: [txHash, String(input.txHash).trim()] }, status: { $ne: 'REJECTED' } }
+        : { userId, coin: doc.coin, network: doc.network, amount, status: 'PENDING', source: 'api.deposits' }
+    );
+    if (duplicate) {
+      throw new Error(
+        txHash
+          ? 'There is already an active deposit request for this transaction hash.'
+          : 'You already have an active deposit request for this amount. Please wait until it is reviewed.'
+      );
+    }
     await adminDeposits.insertOne(doc);
     return doc;
   }
 
+  // The admin copy of the withdrawals is refreshed when one has changed, not before every look at it:
+  // the dashboard asks every few seconds. The age limit covers a change that did not announce itself.
+  const WITHDRAWAL_SYNC_MAX_AGE_MS = 15 * 1000;
+  let withdrawalChanges = 1;
+  let withdrawalSync = null; // { changes, at, done }
+
+  function markWithdrawalsChanged() {
+    withdrawalChanges += 1;
+  }
+
+  function syncWithdrawalsIfNeeded() {
+    const held = withdrawalSync;
+    if (held && held.changes === withdrawalChanges && Date.now() - held.at < WITHDRAWAL_SYNC_MAX_AGE_MS) {
+      return held.done;
+    }
+    const entry = { changes: withdrawalChanges, at: Date.now() };
+    entry.done = syncWithdrawalRequestsToAdmin().catch((error) => {
+      if (withdrawalSync === entry) withdrawalSync = null;
+      throw error;
+    });
+    withdrawalSync = entry;
+    return entry.done;
+  }
+
   async function listWithdrawals(params = {}) {
-    await syncWithdrawalRequestsToAdmin();
+    await syncWithdrawalsIfNeeded();
 
     const { page, limit, skip } = parsePagination(params);
     const status = String(params.status || '').trim().toUpperCase();
@@ -1611,8 +1703,10 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       query.status = status;
     }
 
-    const rows = await adminWithdrawals.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit).toArray();
-    const total = await adminWithdrawals.countDocuments(query);
+    const [rows, total] = await Promise.all([
+      adminWithdrawals.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit).toArray(),
+      adminWithdrawals.countDocuments(query)
+    ]);
 
     // Enrich rows with real username + email from p2pCredentials
     if (p2pCredentials && rows.length) {
@@ -2033,8 +2127,10 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       query.side = side;
     }
 
-    const rows = await p2pOffers.find(query).sort({ updatedAt: -1 }).skip(skip).limit(limit).toArray();
-    const total = await p2pOffers.countDocuments(query);
+    const [rows, total] = await Promise.all([
+      p2pOffers.find(query).sort({ updatedAt: -1 }).skip(skip).limit(limit).toArray(),
+      p2pOffers.countDocuments(query)
+    ]);
     return { page, limit, total, ads: rows };
   }
 
@@ -2085,13 +2181,15 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
     }
 
     // the dashboard shows chats only for disputes, and asks for these lists every half minute
-    const rows = await p2pOrders
-      .find(query, statusParam === 'DISPUTED' ? {} : { projection: { messages: 0 } })
-      .sort({ updatedAt: -1 })
-      .skip(skip)
-      .limit(limit)
-      .toArray();
-    const total = await p2pOrders.countDocuments(query);
+    const [rows, total] = await Promise.all([
+      p2pOrders
+        .find(query, statusParam === 'DISPUTED' ? {} : { projection: { messages: 0 } })
+        .sort({ updatedAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .toArray(),
+      p2pOrders.countDocuments(query)
+    ]);
     return {
       page,
       limit,
@@ -2109,13 +2207,15 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
   async function listP2PDisputes(params = {}) {
     const { page, limit, skip } = parsePagination(params);
     const query = { status: { $in: ['DISPUTED', 'RESOLVED'] } };
-    const rows = await orderChatCacheFor(p2pOrders).find([
-      { $match: query },
-      { $sort: { updatedAt: -1 } },
-      { $skip: skip },
-      { $limit: limit }
+    const [rows, total] = await Promise.all([
+      orderChatCacheFor(p2pOrders).find([
+        { $match: query },
+        { $sort: { updatedAt: -1 } },
+        { $skip: skip },
+        { $limit: limit }
+      ]),
+      p2pOrders.countDocuments(query)
     ]);
-    const total = await p2pOrders.countDocuments(query);
     return {
       page,
       limit,
@@ -2525,8 +2625,11 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       query.status = status;
     }
 
-    const rows = await adminSupportTickets.find(query).sort({ updatedAt: -1 }).skip(skip).limit(limit).toArray();
-    const total = await adminSupportTickets.countDocuments(query);
+    // the list shows text only; an opened ticket is loaded with its photos
+    const [rows, total] = await Promise.all([
+      adminSupportTickets.find(query, { projection: { 'messages.image': 0 } }).sort({ updatedAt: -1 }).skip(skip).limit(limit).toArray(),
+      adminSupportTickets.countDocuments(query)
+    ]);
 
     return { page, limit, total, tickets: rows };
   }
@@ -2730,6 +2833,7 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
     createDepositRequest,
     reviewDeposit,
     listWithdrawals,
+    markWithdrawalsChanged,
     createWithdrawalRequest,
     reviewWithdrawal,
     getCoinWalletConfig,

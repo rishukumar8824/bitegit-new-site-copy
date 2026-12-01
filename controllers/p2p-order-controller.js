@@ -1,3 +1,4 @@
+const { pickSellerPaymentDetails } = require('../lib/p2p-payment-details');
 const { buildP2POrderDocument, toOrderResponse } = require('../models/P2POrder');
 const { makeSeedUserId } = require('../lib/wallet-service');
 
@@ -207,10 +208,13 @@ function createP2POrderController({ repos, walletService, orderTtlMs = 15 * 60 *
         return res.status(400).json({ success: false, message: 'Selected payment method is not available for this ad.' });
       }
 
-      // Fetch seller's QR code for the selected payment method
+      // Fetch seller's QR code and the account the buyer has to pay for the selected method.
+      // The account is stored on the order, so later edits cannot change where this order pays to.
       let sellerQrCode = '';
+      let sellerPaymentDetails = null;
       try {
         const sellerPms = await repos.listPaymentMethods(seller.id);
+        sellerPaymentDetails = pickSellerPaymentDetails(sellerPms, paymentMethod);
         const matchingPm = sellerPms.find(function(pm) {
           return (pm.nickname || pm.type || '').toLowerCase() === paymentMethod.toLowerCase();
         });
@@ -267,6 +271,7 @@ function createP2POrderController({ repos, walletService, orderTtlMs = 15 * 60 *
       });
 
       if (sellerQrCode) orderDoc.sellerQrCode = sellerQrCode;
+      if (sellerPaymentDetails) orderDoc.sellerPaymentDetails = sellerPaymentDetails;
       if (offer.remark) orderDoc.sellerTerms = offer.remark;
       const savedOrder = await walletService.createEscrowOrder(orderDoc);
 
