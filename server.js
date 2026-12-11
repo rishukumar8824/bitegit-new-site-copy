@@ -4396,13 +4396,15 @@ app.get('/api/p2p/offers', async (req, res) => {
       const baseOrders = offer.baseOrders != null ? offer.baseOrders : _baseCounts[_baseIdx];
 
       const stats = merchantStats.get(userId);
+      // Admin-set values take priority over dynamically computed stats
+      const adminOverride = offer.adminOverride === true;
 
       return {
         ...offer,
-        ...(stats ? { orders: stats.completed } : {}),
-        ...(stats && stats.completionRate !== null ? { completionRate: stats.completionRate } : {}),
+        ...(stats && !adminOverride ? { orders: stats.completed } : {}),
+        ...(stats && stats.completionRate !== null && !adminOverride ? { completionRate: stats.completionRate } : {}),
         // which orders completionRate was worked out from; 'none' means there is no rate to show
-        rateFor: !stats || stats.completionRate === null ? 'none' : stats.hasEarlierRecord ? 'recent' : 'all',
+        rateFor: !stats || stats.completionRate === null || adminOverride ? 'none' : stats.hasEarlierRecord ? 'recent' : 'all',
         noOrderRecord: !stats && !(Number(offer.orders) > 0),
         escrowFunded: fundedAds.has(offer.id),
         merchantBadge,

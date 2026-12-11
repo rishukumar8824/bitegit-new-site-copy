@@ -2143,6 +2143,7 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
     if (fields.payments !== undefined) $set.payments = Array.isArray(fields.payments) ? fields.payments : fields.payments;
     if (fields.releaseTime !== undefined) $set.releaseTime = String(fields.releaseTime);
     if (fields.status !== undefined) $set.status = String(fields.status);
+    $set.adminOverride = true;
     const result = await p2pOffers.findOneAndUpdate(
       { id: String(offerId || '').trim() },
       { $set },
