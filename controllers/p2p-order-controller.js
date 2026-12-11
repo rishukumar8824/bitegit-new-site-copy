@@ -153,6 +153,12 @@ function createP2POrderController({ repos, walletService, orderTtlMs = 15 * 60 *
         return res.status(400).json({ success: false, message: 'Buyer cannot buy own ad.' });
       }
 
+      // a block stops trading in both directions
+      const ownerId = String(offer.createdByUserId);
+      if (await repos.isBlockedBy(ownerId, req.p2pUser.id) || await repos.isBlockedBy(req.p2pUser.id, ownerId)) {
+        return res.status(403).json({ success: false, message: 'You cannot trade with this user.', code: 'USER_BLOCKED' });
+      }
+
       const price = Number(offer.price || 0);
       if (!Number.isFinite(price) || price <= 0) {
         return res.status(400).json({ success: false, message: 'Ad price is invalid.' });

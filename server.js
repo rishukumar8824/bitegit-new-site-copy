@@ -1860,6 +1860,15 @@ async function getOptionalP2PViewerId(req) {
   }
 }
 
+// A merchant's ads show them online from this. Written at most once a minute per account.
+const adsMarkedActiveAt = new Map();
+function markAdsActive(user) {
+  const id = String(user?.id || '').trim();
+  if (!id || !repos || Date.now() - (adsMarkedActiveAt.get(id) || 0) < 60 * 1000) return;
+  adsMarkedActiveAt.set(id, Date.now());
+  repos.updateLastActive(id, user.username).catch(() => adsMarkedActiveAt.delete(id));
+}
+
 async function requiresP2PUser(req, res, next) {
   try {
     const user = await getP2PUserFromRequest(req, res);
@@ -1885,6 +1894,8 @@ async function requiresP2PUser(req, res, next) {
       role: tokenService.normalizeRole(user.role || 'USER')
     };
     req.p2pUser = user;
+
+    markAdsActive(user);
 
     // Update lastActiveAt in p2pCredentials (fire-and-forget, non-blocking)
     if (user.email) {
@@ -4331,17 +4342,13 @@ app.get('/api/p2p/offers', async (req, res) => {
     ]);
     const merchantBadgeLookup = buildApprovedMerchantBadgeLookup();
 
-    // Get blocked user IDs for the logged-in user (if authenticated)
+    // Get blocked user IDs for the logged-in user (website cookie or app token)
     let blockedSet = new Set();
     try {
-      const sessionToken = req.cookies && req.cookies[P2P_USER_COOKIE_NAME];
-      if (sessionToken) {
-        const session = await repos.getP2PUserSession(sessionToken);
-        if (session && (session.userId || session.id)) {
-          const viewerId = session.userId || session.id;
-          const blocked = await repos.getBlockedUsers(viewerId);
-          blockedSet = new Set(blocked.map((b) => b.blockedId));
-        }
+      const viewerId = await getOptionalP2PViewerId(req);
+      if (viewerId) {
+        const blocked = await repos.getBlockedUsers(viewerId);
+        blockedSet = new Set(blocked.map((b) => b.blockedId));
       }
     } catch (_) { /* non-fatal — skip filter if session check fails */ }
 
@@ -6103,6 +6110,106 @@ async function listReviewsReceived(userId, onlyCompleted = false) {
   });
 }
 
+// Sent by the app while it is on screen; requiresP2PUser records the activity.
+app.post('/api/p2p/presence', requiresP2PUser, (req, res) => res.json({ success: true }));
+
+// The app knows a merchant by one of their ads (ads carry no account id) or by an order's other side.
+async function findTraderId({ adId, userId }) {
+  if (userId) return String(userId).trim();
+  const offer = adId ? await repos.getOfferById(String(adId)) : null;
+  return String(offer?.createdByUserId || '').trim();
+}
+
+function traderRelations() {
+  const { p2pFollows, p2pUserReports, p2pBlockedUsers } = getCollections();
+  return { follows: p2pFollows, reports: p2pUserReports, blocks: p2pBlockedUsers };
+}
+
+app.get('/api/p2p/trader', requiresP2PUser, async (req, res) => {
+  try {
+    const traderId = await findTraderId(req.query);
+    if (!traderId) return res.status(404).json({ message: 'Trader not found.' });
+    const me = req.p2pUser.id;
+    return res.json({
+      following: Boolean(await traderRelations().follows.findOne({ userId: me, traderId })),
+      blocked: await repos.isBlockedBy(me, traderId),
+      self: me === traderId
+    });
+  } catch (error) {
+    return res.status(500).json({ message: 'Server error.' });
+  }
+});
+
+app.post('/api/p2p/trader/:action', requiresP2PUser, async (req, res) => {
+  const action = req.params.action;
+  if (!['follow', 'unfollow', 'block', 'unblock', 'report'].includes(action)) {
+    return res.status(404).json({ message: 'Unknown action.' });
+  }
+  try {
+    const traderId = await findTraderId(req.body);
+    if (!traderId) return res.status(404).json({ message: 'Trader not found.' });
+    const me = req.p2pUser.id;
+    if (traderId === me) return res.status(400).json({ message: 'This is your own account.' });
+    const name = String(req.body.name || '').trim().slice(0, 60);
+    const { follows, reports, blocks } = traderRelations();
+
+    if (action === 'follow') {
+      await follows.updateOne({ userId: me, traderId }, { $set: { userId: me, traderId, name, createdAt: new Date() } }, { upsert: true });
+    } else if (action === 'unfollow') {
+      await follows.deleteOne({ userId: me, traderId });
+    } else if (action === 'block') {
+      await repos.blockUser(me, traderId);
+      // kept so the blacklist can show who this is
+      await blocks.updateOne({ blockerId: String(me), blockedId: traderId }, { $set: { name } });
+    } else if (action === 'unblock') {
+      await repos.unblockUser(me, traderId);
+    } else {
+      const reason = String(req.body.reason || '').trim().slice(0, 100);
+      const details = String(req.body.details || '').trim().slice(0, 500);
+      if (!reason || details.length < 10) {
+        return res.status(400).json({ message: 'Pick a reason and describe it in at least 10 characters.' });
+      }
+      const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      if (await reports.countDocuments({ reporterId: me, createdAt: { $gt: dayAgo } }) >= 10) {
+        return res.status(429).json({ message: 'Too many reports today. Please contact support.' });
+      }
+      await reports.insertOne({ reporterId: me, reporterName: req.p2pUser.username, traderId, name, reason, details, status: 'OPEN', createdAt: new Date() });
+      // support reads tickets, so the report arrives as one
+      if (adminStore && typeof adminStore.createSupportTicket === 'function') {
+        const text = `${req.p2pUser.username} reported ${name || 'a trader'} (${traderId}).\nReason: ${reason}\n${details}`;
+        const email = req.p2pUser.email || '';
+        const subject = `[P2P report] ${name || traderId}: ${reason}`.slice(0, 80);
+        await adminStore.createSupportTicket({
+          id: `tkt_${crypto.randomBytes(16).toString('hex')}`,
+          userId: email || me,
+          subject,
+          status: 'OPEN',
+          priority: 'HIGH',
+          assignedTo: '',
+          email,
+          name: req.p2pUser.username,
+          messages: [{ id: `tmsg_${Date.now()}`, sender: 'user', senderName: req.p2pUser.username, text, createdAt: new Date() }],
+          createdAt: new Date(),
+          updatedAt: new Date()
+        });
+        broadcastAdminSupportEvent({ subject, agentName: req.p2pUser.username, email, message: text.slice(0, 100) });
+      }
+    }
+    return res.json({ success: true });
+  } catch (error) {
+    return res.status(500).json({ message: 'Server error. Please try again.' });
+  }
+});
+
+app.get('/api/p2p/following', requiresP2PUser, async (req, res) => {
+  try {
+    const rows = await traderRelations().follows.find({ userId: req.p2pUser.id }).sort({ createdAt: -1 }).limit(200).toArray();
+    return res.json({ following: rows.map((row) => ({ id: row.traderId, name: row.name || 'Trader' })) });
+  } catch (error) {
+    return res.status(500).json({ message: 'Server error.' });
+  }
+});
+
 app.get('/api/p2p/my-reviews', requiresP2PUser, async (req, res) => {
   try {
     return res.json({ reviews: await listReviewsReceived(req.p2pUser.id) });
@@ -6183,7 +6290,7 @@ app.get('/api/p2p/blocked-users', requiresP2PUser, async (req, res) => {
   try {
     const blockerId = req.p2pUser.userId || req.p2pUser.id;
     const blocked = await repos.getBlockedUsers(blockerId);
-    return res.json({ success: true, blockedUsers: blocked.map((b) => b.blockedId) });
+    return res.json({ success: true, blockedUsers: blocked.map((b) => b.blockedId), names: blocked.map((b) => b.name || '') });
   } catch (error) {
     return res.status(500).json({ message: 'Server error while fetching blocked users.' });
   }
