@@ -6075,32 +6075,49 @@ app.post('/api/p2p/orders/:orderId/seen', requiresP2PUser, async (req, res) => {
   }
 });
 
-// Reviews the other traders left on the viewer's own orders.
+// Reviews the other traders left on this user's orders. Carries no account ids, emails or order ids.
+async function listReviewsReceived(userId, onlyCompleted = false) {
+  const { p2pOrders, p2pRatings } = getCollections();
+  const orders = await p2pOrders.find(
+    {
+      $or: [{ sellerUserId: userId }, { sellerId: userId }, { buyerUserId: userId }, { buyerId: userId }],
+      ...(onlyCompleted ? { status: { $in: ['COMPLETED', 'RELEASED'] } } : {})
+    },
+    { projection: { _id: 0, id: 1, paymentMethod: 1, buyerUserId: 1, buyerId: 1, buyerUsername: 1, sellerUsername: 1 } }
+  ).sort({ createdAt: -1 }).limit(500).toArray();
+  const byId = new Map(orders.map((order) => [order.id, order]));
+  if (!byId.size) return [];
+  const ratings = await p2pRatings.find({ orderId: { $in: [...byId.keys()] }, raterId: { $ne: userId } }).sort({ createdAt: -1 }).toArray();
+  return ratings.map((rating) => {
+    const order = byId.get(rating.orderId);
+    const iBought = (order.buyerUserId || order.buyerId) === userId;
+    // a username can be an email address; only the part before the @ is shown
+    const name = String((iBought ? order.sellerUsername : order.buyerUsername) || 'Trader').split('@')[0];
+    return {
+      name: rating.anonymous ? 'Anonymous User' : name,
+      paymentMethod: rating.anonymous ? '' : order.paymentMethod || '',
+      stars: rating.stars,
+      comment: rating.comment || '',
+      createdAt: new Date(rating.createdAt).toISOString()
+    };
+  });
+}
+
 app.get('/api/p2p/my-reviews', requiresP2PUser, async (req, res) => {
   try {
-    const me = req.p2pUser.id;
-    const { p2pOrders, p2pRatings } = getCollections();
-    const orders = await p2pOrders.find(
-      { $or: [{ sellerUserId: me }, { sellerId: me }, { buyerUserId: me }, { buyerId: me }] },
-      { projection: { _id: 0, id: 1, paymentMethod: 1, buyerUserId: 1, buyerId: 1, buyerUsername: 1, sellerUsername: 1 } }
-    ).sort({ createdAt: -1 }).limit(500).toArray();
-    const byId = new Map(orders.map((order) => [order.id, order]));
-    const ratings = byId.size
-      ? await p2pRatings.find({ orderId: { $in: [...byId.keys()] }, raterId: { $ne: me } }).sort({ createdAt: -1 }).toArray()
-      : [];
-    return res.json({
-      reviews: ratings.map((rating) => {
-        const order = byId.get(rating.orderId);
-        const iBought = (order.buyerUserId || order.buyerId) === me;
-        return {
-          name: (iBought ? order.sellerUsername : order.buyerUsername) || 'Trader',
-          paymentMethod: order.paymentMethod || '',
-          stars: rating.stars,
-          comment: rating.comment || '',
-          createdAt: new Date(rating.createdAt).toISOString()
-        };
-      })
-    });
+    return res.json({ reviews: await listReviewsReceived(req.p2pUser.id) });
+  } catch (error) {
+    return res.status(500).json({ message: 'Server error while loading reviews.' });
+  }
+});
+
+// A merchant's public reviews, looked up by one of their ads like their rating is.
+app.get('/api/p2p/ads/:adId/reviews', async (req, res) => {
+  try {
+    const offer = await repos.getOfferById(req.params.adId);
+    const ownerId = String(offer?.createdByUserId || '').trim();
+    if (!ownerId) return res.status(404).json({ message: 'Ad not found.' });
+    return res.json({ reviews: await listReviewsReceived(ownerId, true) });
   } catch (error) {
     return res.status(500).json({ message: 'Server error while loading reviews.' });
   }
@@ -6119,11 +6136,12 @@ app.post('/api/p2p/orders/:orderId/rate', requiresP2PUser, async (req, res) => {
       return res.status(400).json({ message: 'Stars must be between 1 and 5.' });
     }
     const comment = String(req.body.comment || '').trim().slice(0, 500);
+    const anonymous = req.body.anonymous === true;
 
     const { p2pRatings } = getCollections();
     await p2pRatings.updateOne(
       { orderId: req.params.orderId, raterId: req.p2pUser.id },
-      { $set: { orderId: req.params.orderId, raterId: req.p2pUser.id, stars, comment, createdAt: new Date() } },
+      { $set: { orderId: req.params.orderId, raterId: req.p2pUser.id, stars, comment, anonymous, createdAt: new Date() } },
       { upsert: true }
     );
 
