@@ -3221,7 +3221,8 @@ function renderOffers(data, append) {
     const rep = offer.reputation || {};
     const _base = offer.baseOrders || 0;
     const repOrders = _base + (rep.completedOrders != null ? rep.completedOrders : (offer.orders || 0));
-    const repRate = Math.max(90, rep.completionRate != null ? rep.completionRate : (offer.completionRate || 100));
+    const _rawRate = rep.completionRate != null ? rep.completionRate : (offer.completionRate ?? 100);
+    const repRate = offer.adminOverride === true ? Math.max(0, Math.round(_rawRate)) : Math.max(90, _rawRate);
 
     const bybitPayRows = offerPayments.map(m =>
       `<div class="bbt-pay-row"><span class="bbt-pay-dot"></span><span>${escapeHtml(m)}</span></div>`
