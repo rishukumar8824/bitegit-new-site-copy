@@ -4427,6 +4427,7 @@ app.get('/api/p2p/offers', async (req, res) => {
     });
 
     res.setHeader('X-Admin-Rates-Count', adminRates.size);
+    res.setHeader('X-Admin-Rates-Keys', [...adminRates.keys()].join(',') || 'none');
     return res.json({
       side: normalizedSide,
       asset,
