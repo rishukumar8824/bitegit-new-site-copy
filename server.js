@@ -5891,7 +5891,10 @@ app.get('/api/p2p/orders/:orderId', requiresP2PUser, async (req, res) => {
       sellerPaymentDetails,
       sellerTerms: order.sellerTerms || '',
       sellerQrCode: order.sellerQrCode || '',
-      messages: toClientMessages(order.messages || [])
+      messages: toClientMessages(order.messages || []),
+      // when the other side last had this chat on screen, for the read ticks
+      peerSeenAt: Number(order.chatSeen?.[myRole === 'buyer' ? 'seller' : 'buyer'] || 0),
+      myRating: ['COMPLETED', 'RELEASED'].includes(order.status) ? await getMyP2PRating(order.id, req.p2pUser.id) : null
     };
     // A page that watches an order sends back the tag it last got. While nothing but the clock has
     // changed it gets a few bytes instead of the whole order with its chat photos.
@@ -6047,6 +6050,59 @@ app.post('/api/p2p/orders/:orderId/cancel-appeal', requiresP2PUser, async (req, 
   } catch (err) {
     console.error('[cancel-appeal]', err);
     return res.status(500).json({ message: err.message || 'Failed to cancel appeal.' });
+  }
+});
+
+async function getMyP2PRating(orderId, raterId) {
+  const row = await getCollections().p2pRatings.findOne({ orderId, raterId });
+  return row ? { stars: row.stars, comment: row.comment || '', createdAt: new Date(row.createdAt).toISOString() } : null;
+}
+
+// Sent by a chat screen while it is visible. Kept apart from the order fetch, which lists and
+// order pages also call. updatedAt is left alone so it does not collide with order mutations.
+app.post('/api/p2p/orders/:orderId/seen', requiresP2PUser, async (req, res) => {
+  try {
+    const order = await repos.getP2POrderSummary(req.params.orderId);
+    if (!order) return res.status(404).json({ message: 'Order not found.' });
+    const role = resolveMyRole(order, req.p2pUser);
+    if (role !== 'buyer' && role !== 'seller') {
+      return res.status(403).json({ message: 'Only buyer and seller can access this order.' });
+    }
+    await getCollections().p2pOrders.updateOne({ id: order.id }, { $max: { [`chatSeen.${role}`]: Date.now() } });
+    return res.json({ success: true });
+  } catch (error) {
+    return res.status(500).json({ message: 'Server error while marking messages seen.' });
+  }
+});
+
+// Reviews the other traders left on the viewer's own orders.
+app.get('/api/p2p/my-reviews', requiresP2PUser, async (req, res) => {
+  try {
+    const me = req.p2pUser.id;
+    const { p2pOrders, p2pRatings } = getCollections();
+    const orders = await p2pOrders.find(
+      { $or: [{ sellerUserId: me }, { sellerId: me }, { buyerUserId: me }, { buyerId: me }] },
+      { projection: { _id: 0, id: 1, paymentMethod: 1, buyerUserId: 1, buyerId: 1, buyerUsername: 1, sellerUsername: 1 } }
+    ).sort({ createdAt: -1 }).limit(500).toArray();
+    const byId = new Map(orders.map((order) => [order.id, order]));
+    const ratings = byId.size
+      ? await p2pRatings.find({ orderId: { $in: [...byId.keys()] }, raterId: { $ne: me } }).sort({ createdAt: -1 }).toArray()
+      : [];
+    return res.json({
+      reviews: ratings.map((rating) => {
+        const order = byId.get(rating.orderId);
+        const iBought = (order.buyerUserId || order.buyerId) === me;
+        return {
+          name: (iBought ? order.sellerUsername : order.buyerUsername) || 'Trader',
+          paymentMethod: order.paymentMethod || '',
+          stars: rating.stars,
+          comment: rating.comment || '',
+          createdAt: new Date(rating.createdAt).toISOString()
+        };
+      })
+    });
+  } catch (error) {
+    return res.status(500).json({ message: 'Server error while loading reviews.' });
   }
 });
 
