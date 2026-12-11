@@ -2134,6 +2134,25 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
     return { page, limit, total, ads: rows };
   }
 
+  async function updateP2PAd(offerId, fields = {}) {
+    const numFields = ['completionRate', 'orders', 'price', 'minLimit', 'maxLimit', 'availableAmount', 'available'];
+    const $set = { updatedAt: new Date() };
+    for (const key of numFields) {
+      if (fields[key] !== undefined) $set[key] = Number(fields[key]);
+    }
+    if (fields.payments !== undefined) $set.payments = Array.isArray(fields.payments) ? fields.payments : fields.payments;
+    if (fields.releaseTime !== undefined) $set.releaseTime = String(fields.releaseTime);
+    if (fields.status !== undefined) $set.status = String(fields.status);
+    const result = await p2pOffers.findOneAndUpdate(
+      { id: String(offerId || '').trim() },
+      { $set },
+      { returnDocument: 'after' }
+    );
+    const _doc = result?.value ?? result;
+    if (!_doc) throw new Error('P2P offer not found');
+    return _doc;
+  }
+
   async function reviewP2PAd(offerId, decision, reason, actor) {
     const normalizedDecision = String(decision || '').trim().toUpperCase();
     if (!['APPROVED', 'REJECTED', 'SUSPENDED'].includes(normalizedDecision)) {
@@ -2846,6 +2865,7 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
     listSpotTrades,
     getSpotOrderBook,
     listP2PAds,
+    updateP2PAd,
     listP2PTrades,
     reviewP2PAd,
     listP2PDisputes,

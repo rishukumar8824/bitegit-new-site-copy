@@ -1671,18 +1671,67 @@ function renderP2PAdsCards(ads) {
     const email = escapeHtml(ad.advertiserEmail || ad.createdByEmail || ad.email || '');
     const side = (ad.side || '').toUpperCase();
     const sideColor = side === 'BUY' ? '#02c076' : '#f6465d';
-    return `<div class="p2p-ad-row" data-profile-id="${profileId}" style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px;background:var(--panel,#0f172a);border:1px solid var(--border);border-radius:10px;">
-      <div style="min-width:0;">
-        <div style="font-size:14px;font-weight:700;color:var(--text-1);">${advertiser} <span style="color:${sideColor};font-weight:800;">• ${side} ${escapeHtml(ad.asset || 'USDT')}</span></div>
-        ${email ? `<div style="font-size:12px;color:#3b82f6;margin-top:2px;">✉ ${email}</div>` : ''}
-        <div style="font-size:12px;color:var(--text-2);margin-top:4px;">Price ₹${formatNumber(ad.price, 2)} &nbsp;|&nbsp; Limit ₹${formatNumber(ad.minLimit,2)}–₹${formatNumber(ad.maxLimit,2)}</div>
+    const adId = escapeHtml(ad.id || '');
+    const curRate = Number(ad.completionRate ?? 100).toFixed(1);
+    const curOrders = Number(ad.orders || 0);
+    return `<div class="p2p-ad-row" data-profile-id="${profileId}" data-ad-id="${adId}" style="display:flex;flex-direction:column;gap:10px;padding:14px 16px;background:var(--panel,#0f172a);border:1px solid var(--border);border-radius:10px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div style="min-width:0;">
+          <div style="font-size:14px;font-weight:700;color:var(--text-1);">${advertiser} <span style="color:${sideColor};font-weight:800;">• ${side} ${escapeHtml(ad.asset || 'USDT')}</span></div>
+          ${email ? `<div style="font-size:12px;color:#3b82f6;margin-top:2px;">✉ ${email}</div>` : ''}
+          <div style="font-size:12px;color:var(--text-2);margin-top:4px;">Price ₹${formatNumber(ad.price, 2)} &nbsp;|&nbsp; Limit ₹${formatNumber(ad.minLimit,2)}–₹${formatNumber(ad.maxLimit,2)}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;">
+          ${p2pStatusBadge(ad.moderationStatus || ad.status || 'ACTIVE')}
+          ${profileId ? `<button class="btn-secondary btn-sm" data-p2p-action="view-ad-profile" data-profile-id="${profileId}">View Profile</button>` : ''}
+        </div>
       </div>
-      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;">
-        ${p2pStatusBadge(ad.moderationStatus || ad.status || 'ACTIVE')}
-        ${profileId ? `<button class="btn-secondary btn-sm" data-p2p-action="view-ad-profile" data-profile-id="${profileId}">View Profile</button>` : ''}
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--border);">
+        <div style="display:flex;align-items:center;gap:6px;">
+          <label style="font-size:11px;color:var(--text-2);font-weight:600;white-space:nowrap;">Completion %</label>
+          <input type="number" min="0" max="100" step="0.1" value="${curRate}" data-ad-field="completionRate" data-ad-id="${adId}"
+            style="width:72px;padding:4px 8px;border-radius:6px;border:1px solid var(--border);background:var(--input-bg,#1e293b);color:var(--text-1);font-size:12px;font-weight:700;text-align:center;" />
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <label style="font-size:11px;color:var(--text-2);font-weight:600;white-space:nowrap;">Orders</label>
+          <input type="number" min="0" step="1" value="${curOrders}" data-ad-field="orders" data-ad-id="${adId}"
+            style="width:80px;padding:4px 8px;border-radius:6px;border:1px solid var(--border);background:var(--input-bg,#1e293b);color:var(--text-1);font-size:12px;font-weight:700;text-align:center;" />
+        </div>
+        <button class="btn-primary btn-sm" data-p2p-action="save-ad-fields" data-ad-id="${adId}"
+          style="padding:4px 14px;font-size:12px;">Save</button>
+        <span class="p2p-ad-save-status" data-ad-id="${adId}" style="font-size:11px;color:#02c076;display:none;">✓ Saved</span>
       </div>
     </div>`;
   }).join('');
+}
+
+async function saveP2PAdFields(adId, listEl) {
+  const rateInput  = listEl.querySelector(`input[data-ad-field="completionRate"][data-ad-id="${adId}"]`);
+  const ordersInput = listEl.querySelector(`input[data-ad-field="orders"][data-ad-id="${adId}"]`);
+  const statusEl   = listEl.querySelector(`.p2p-ad-save-status[data-ad-id="${adId}"]`);
+  const saveBtn    = listEl.querySelector(`button[data-p2p-action="save-ad-fields"][data-ad-id="${adId}"]`);
+  if (!rateInput || !ordersInput) return;
+
+  const payload = {
+    completionRate: parseFloat(rateInput.value),
+    orders: parseInt(ordersInput.value, 10)
+  };
+  if (isNaN(payload.completionRate) || payload.completionRate < 0 || payload.completionRate > 100) {
+    alert('Completion % must be 0–100'); return;
+  }
+  if (isNaN(payload.orders) || payload.orders < 0) {
+    alert('Orders must be ≥ 0'); return;
+  }
+
+  if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '…'; }
+  try {
+    await apiRequest(`/p2p/ads/${encodeURIComponent(adId)}`, { method: 'PATCH', body: JSON.stringify(payload) });
+    if (statusEl) { statusEl.style.display = 'inline'; setTimeout(() => { statusEl.style.display = 'none'; }, 2500); }
+  } catch (e) {
+    alert('Save failed: ' + (e.message || 'Unknown error'));
+  } finally {
+    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save'; }
+  }
 }
 
 async function loadP2PTab(tab) {
@@ -3124,6 +3173,13 @@ async function handleP2PActions(event) {
   if (action === 'view-ad-profile') {
     const profileId = button.getAttribute('data-profile-id');
     if (profileId) openUserProfile(profileId);
+    return;
+  }
+
+  if (action === 'save-ad-fields') {
+    const adId = button.getAttribute('data-ad-id');
+    const listEl = document.getElementById('p2pAdsList');
+    if (adId && listEl) await saveP2PAdFields(adId, listEl);
     return;
   }
 

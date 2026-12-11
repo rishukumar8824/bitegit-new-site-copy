@@ -559,6 +559,18 @@ function createAdminControllers({
     return res.json(data);
   }
 
+  async function updateP2PAd(req, res) {
+    const data = await adminStore.updateP2PAd(req.params.offerId, req.body || {});
+    await logAudit(req, {
+      module: 'p2p',
+      action: 'update_ad',
+      entityType: 'p2p_offer',
+      entityId: req.params.offerId,
+      meta: req.body
+    });
+    return res.json({ ok: true, ad: data });
+  }
+
   async function reviewP2PAd(req, res) {
     const decision = String(req.body?.decision || '').trim().toUpperCase();
     const reason = String(req.body?.reason || '').trim();
@@ -916,6 +928,7 @@ function createAdminControllers({
     forceCancelSpotOrder,
     listSpotTrades,
     listP2PAds,
+    updateP2PAd,
     reviewP2PAd,
     listP2PDisputes,
     manualReleaseP2POrder,
