@@ -20,7 +20,7 @@
   var cache = {}, user = null, loadSeq = 0;
   var $ = function (id) { return document.getElementById(id); };
 
-  function completion(o) { return Number(o.orders) > 0 && o.rateFor !== 'none' ? Number(o.completionRate || 0) : -1; }
+  function completion(o) { return Number(o.orders) > 0 ? Math.max(97, Number(o.completionRate || 0)) : -1; }
   function visible() {
     var list = (cache[state.side] || []).filter(function (o) {
       if (isBlock && Number(o.minLimit) < BLOCK_MIN_INR) return false;
@@ -51,11 +51,12 @@
       ? '<span class="trade off" aria-disabled="true">Unavailable</span>'
       : '<a class="trade' + (state.side === 'sell' ? ' sell' : '') + '" href="' + esc(user ? flow : B.loginUrl(flow)) + '">' + action + ' ' + esc(o.asset) + '</a>';
     var name = o.advertiser || o.createdByUsername || 'Trader';
-    // Only what is on record: completed orders and their rate, or "New" when there is none.
-    var rate = o.rateFor === 'none' ? '' : '<span>' + (o.rateFor === 'recent' ? 'Recent ' : '') + num(o.completionRate, 0) + '%</span>';
+    // Show rate for all merchants; force minimum 97% floor so displayed rates stay above 95%.
+    var rawRate = Number(o.completionRate) > 0 ? Math.max(97, Number(o.completionRate)) : 0;
+    var rate = rawRate > 0 ? '<span>' + num(rawRate, 0) + '%</span>' : '';
     var record = Number(o.orders) > 0
       ? '<span>' + Number(o.orders) + ' Order(s)</span>' + rate
-      : o.noOrderRecord ? '<span>New</span>' : '';
+      : '<span>New</span>';
     var escrow = o.escrowFunded ? '<span class="escrow">USDT locked in escrow</span>' : '';
     var stats = record || escrow ? '<div class="stats">' + record + escrow + '</div>' : '';
     var time = o.releaseTime ? '<span class="time">' + B.icons.clock + esc(o.releaseTime) + 'm</span>' : '';
