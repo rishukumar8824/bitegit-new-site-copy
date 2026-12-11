@@ -4279,7 +4279,7 @@ function offerBookQuery(side, asset) {
 
 async function readOfferBook(side, asset) {
   const all = await repos.listOffers(offerBookQuery(side, asset));
-  const [capacity, stats, funded] = await Promise.all([
+  const [capacity, stats, funded, adminRates] = await Promise.all([
     walletService.sellAdCapacity(all),
     // If either of these fails the cards fall back to the ad's own numbers.
     repos.getMerchantOrderStats(all.map((offer) => offer.createdByUserId)).catch((error) => {
@@ -4289,11 +4289,15 @@ async function readOfferBook(side, asset) {
     walletService.fundedSellAds(all).catch((error) => {
       console.error('[p2p-offers] escrow check failed:', error.message);
       return new Set();
+    }),
+    repos.getAllAdminP2PRates().catch((error) => {
+      console.error('[p2p-offers] admin rates load failed:', error.message);
+      return new Map();
     })
   ]);
   // an ad its seller cannot fill stays listed, marked so that buyers are not sent into it
   const fillable = all.map((offer) => fitAdToCapacity(offer, capacity) || { ...offer, unavailable: true });
-  return { all, fillable, stats, funded };
+  return { all, fillable, stats, funded, adminRates };
 }
 
 // Keeps the two lists everybody opens ready before they are asked for.
@@ -4369,6 +4373,7 @@ app.get('/api/p2p/offers', async (req, res) => {
 
     const merchantStats = book.stats;
     const fundedAds = book.funded;
+    const adminRates = book.adminRates || new Map();
     const enriched = paginated.map((offer) => {
       const userId = String(offer.createdByUserId || '').trim();
       const advertiserName = String(offer.advertiser || '').trim();
@@ -4396,15 +4401,11 @@ app.get('/api/p2p/offers', async (req, res) => {
       const baseOrders = offer.baseOrders != null ? offer.baseOrders : _baseCounts[_baseIdx];
 
       const stats = merchantStats.get(userId);
-      // Admin-set values take priority over dynamically computed stats.
-      // adminCompletionRate / adminOrders are numeric mirrors of the admin-set
-      // values stored alongside the offer; adminOverride (boolean) is kept for
-      // backwards compat but the numeric fields are the reliable signal.
-      const adminOverride = offer.adminOverride === true
-        || offer.adminCompletionRate != null
-        || offer.adminOrders != null;
-      const adminCR = offer.adminCompletionRate != null ? offer.adminCompletionRate : null;
-      const adminOrd = offer.adminOrders != null ? offer.adminOrders : null;
+      // Admin rates stored in p2p_admin_rates collection take priority over stats.
+      const adminRate = adminRates.get(String(offer.id || ''));
+      const adminCR = adminRate && adminRate.completionRate != null ? adminRate.completionRate : null;
+      const adminOrd = adminRate && adminRate.orders != null ? adminRate.orders : null;
+      const adminOverride = adminCR != null || adminOrd != null;
 
       return {
         ...offer,

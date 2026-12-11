@@ -366,7 +366,8 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
     withdrawalRequests,
     p2pOffers,
     p2pOrders,
-    tradeOrders
+    tradeOrders,
+    p2pAdminRates
   } = collections;
 
   async function ensureIndexes() {
@@ -2138,14 +2139,10 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
     const cleanId = String(offerId || '').trim();
     if (!cleanId) throw Object.assign(new Error('Missing offer ID'), { status: 400 });
     const numFields = ['completionRate', 'orders', 'price', 'minLimit', 'maxLimit', 'availableAmount', 'available'];
-    const $set = { updatedAt: new Date(), adminOverride: true };
+    const $set = { updatedAt: new Date() };
     for (const key of numFields) {
       if (fields[key] !== undefined) $set[key] = Number(fields[key]);
     }
-    // Mirror admin-set rate/orders into dedicated fields so enrichment can
-    // bypass dynamic stats even if the boolean adminOverride fails to persist.
-    if (fields.completionRate !== undefined) $set.adminCompletionRate = Number(fields.completionRate);
-    if (fields.orders !== undefined) $set.adminOrders = Number(fields.orders);
     if (fields.payments !== undefined) $set.payments = fields.payments;
     if (fields.releaseTime !== undefined) $set.releaseTime = String(fields.releaseTime);
     if (fields.status !== undefined) $set.status = String(fields.status);
@@ -2153,8 +2150,14 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
     if (result.matchedCount === 0) {
       throw Object.assign(new Error(`P2P offer not found: ${cleanId}`), { status: 404 });
     }
-    const saved = await p2pOffers.findOne({ id: cleanId }, { projection: { _id: 0, id: 1, completionRate: 1, orders: 1, adminOverride: 1, adminCompletionRate: 1, adminOrders: 1, updatedAt: 1 } });
-    return { id: cleanId, ...($set), matchedCount: result.matchedCount, modifiedCount: result.modifiedCount, _dbState: saved || {} };
+    // Store admin-set rate/orders in a dedicated collection that has no schema
+    // validator — this is the reliable signal that bypasses dynamic stats.
+    const rateOverride = { offerId: cleanId, updatedAt: new Date() };
+    if (fields.completionRate !== undefined) rateOverride.completionRate = Number(fields.completionRate);
+    if (fields.orders !== undefined) rateOverride.orders = Number(fields.orders);
+    await p2pAdminRates.updateOne({ offerId: cleanId }, { $set: rateOverride }, { upsert: true });
+    const savedRate = await p2pAdminRates.findOne({ offerId: cleanId }, { projection: { _id: 0 } });
+    return { id: cleanId, ...($set), matchedCount: result.matchedCount, modifiedCount: result.modifiedCount, _adminRate: savedRate || {} };
   }
 
   async function reviewP2PAd(offerId, decision, reason, actor) {
