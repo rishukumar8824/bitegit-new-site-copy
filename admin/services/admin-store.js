@@ -2135,23 +2135,21 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
   }
 
   async function updateP2PAd(offerId, fields = {}) {
+    const cleanId = String(offerId || '').trim();
+    if (!cleanId) throw Object.assign(new Error('Missing offer ID'), { status: 400 });
     const numFields = ['completionRate', 'orders', 'price', 'minLimit', 'maxLimit', 'availableAmount', 'available'];
-    const $set = { updatedAt: new Date() };
+    const $set = { updatedAt: new Date(), adminOverride: true };
     for (const key of numFields) {
       if (fields[key] !== undefined) $set[key] = Number(fields[key]);
     }
-    if (fields.payments !== undefined) $set.payments = Array.isArray(fields.payments) ? fields.payments : fields.payments;
+    if (fields.payments !== undefined) $set.payments = fields.payments;
     if (fields.releaseTime !== undefined) $set.releaseTime = String(fields.releaseTime);
     if (fields.status !== undefined) $set.status = String(fields.status);
-    $set.adminOverride = true;
-    const result = await p2pOffers.findOneAndUpdate(
-      { id: String(offerId || '').trim() },
-      { $set },
-      { returnDocument: 'after' }
-    );
-    const _doc = result?.value ?? result;
-    if (!_doc) throw new Error('P2P offer not found');
-    return _doc;
+    const result = await p2pOffers.updateOne({ id: cleanId }, { $set });
+    if (result.matchedCount === 0) {
+      throw Object.assign(new Error(`P2P offer not found: ${cleanId}`), { status: 404 });
+    }
+    return { id: cleanId, ...($set), matchedCount: result.matchedCount, modifiedCount: result.modifiedCount };
   }
 
   async function reviewP2PAd(offerId, decision, reason, actor) {

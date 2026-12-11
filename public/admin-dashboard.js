@@ -1725,10 +1725,15 @@ async function saveP2PAdFields(adId, listEl) {
 
   if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '…'; }
   try {
-    await apiRequest(`/p2p/ads/${encodeURIComponent(adId)}`, { method: 'PATCH', body: JSON.stringify(payload) });
-    if (statusEl) { statusEl.style.display = 'inline'; setTimeout(() => { statusEl.style.display = 'none'; }, 2500); }
+    const resp = await apiRequest(`/p2p/ads/${encodeURIComponent(adId)}`, { method: 'PATCH', body: JSON.stringify(payload) });
+    const matched = resp?.ad?.matchedCount ?? resp?.matchedCount;
+    if (matched === 0) {
+      alert(`Save failed: offer ${adId} not found in DB`);
+    } else {
+      if (statusEl) { statusEl.style.display = 'inline'; setTimeout(() => { statusEl.style.display = 'none'; }, 2500); }
+    }
   } catch (e) {
-    alert('Save failed: ' + (e.message || 'Unknown error'));
+    alert('Save failed: ' + (e.message || 'Unknown error') + ' (adId=' + adId + ')');
   } finally {
     if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save'; }
   }
