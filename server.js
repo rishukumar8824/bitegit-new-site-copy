@@ -4327,7 +4327,10 @@ app.get('/api/p2p/offers', async (req, res) => {
           const all = await repos.listOffers(offerBookQuery(normalizedSide, asset));
           return { all, fillable: all, stats: new Map(), funded: new Set() };
         }),
-      repos.getAllAdminP2PRates().catch(() => new Map())
+      (typeof repos.getAllAdminP2PRates === 'function'
+        ? repos.getAllAdminP2PRates()
+        : Promise.reject(new Error('getAllAdminP2PRates not a function'))
+      ).catch((err) => { console.error('[p2p-offers] adminRates error:', err.message); return new Map(); })
     ]);
     const merchantBadgeLookup = buildApprovedMerchantBadgeLookup();
 
