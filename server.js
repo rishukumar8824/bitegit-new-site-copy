@@ -6438,10 +6438,7 @@ app.post('/api/p2p/orders/:orderId/messages', requiresP2PUser, async (req, res) 
         return { error: 'not_participant' };
       }
 
-      if (['RELEASED', 'CANCELLED', 'EXPIRED'].includes(next.status)) {
-        return { error: 'chat_closed' };
-      }
-
+      // buyer and seller can keep talking after the order has ended
       const now = Date.now();
       const senderRole = next.buyerId === req.p2pUser.id ? 'buyer' : 'seller';
       const msgObj = {
@@ -6462,9 +6459,6 @@ app.post('/api/p2p/orders/:orderId/messages', requiresP2PUser, async (req, res) 
     }
     if (mutation.error === 'not_participant') {
       return res.status(403).json({ message: 'Only buyer and seller can access this order.' });
-    }
-    if (mutation.error === 'chat_closed') {
-      return res.status(400).json({ message: 'Order chat is closed for this status.' });
     }
     if (mutation.error === 'conflict') {
       return res.status(409).json({ message: 'Order was updated by another user. Try again.' });
