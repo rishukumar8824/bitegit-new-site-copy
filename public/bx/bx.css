@@ -45,6 +45,8 @@ svg{display:block}
 .seg button{min-width:90px;height:32px;border-radius:7px;font-weight:600;color:var(--faint)}
 .seg button.on.buy{background:var(--green);color:#fff}
 .seg button.on.sell{background:var(--red);color:#fff}
+.gt-side-tab[data-side="buy"].on{background:var(--green);color:#fff}
+.gt-side-tab[data-side="sell"].on{background:var(--red);color:#fff}
 .chip{height:32px;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:100px;padding:0 14px;font-size:12px;font-weight:600;white-space:nowrap;flex:none}
 .filters{display:flex;align-items:center;gap:16px;padding:10px 16px;font-size:12px;color:var(--faint)}
 .filters button{display:flex;align-items:center;gap:5px;color:var(--faint);font-size:12px;text-align:left;min-width:0}

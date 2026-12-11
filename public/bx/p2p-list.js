@@ -51,8 +51,8 @@
       ? '<span class="trade off" aria-disabled="true">Unavailable</span>'
       : '<a class="trade' + (state.side === 'sell' ? ' sell' : '') + '" href="' + esc(user ? flow : B.loginUrl(flow)) + '">' + action + ' ' + esc(o.asset) + '</a>';
     var name = o.advertiser || o.createdByUsername || 'Trader';
-    // Show rate for all merchants; force minimum 97% floor so displayed rates stay above 95%.
-    var rawRate = Number(o.completionRate) > 0 ? Math.max(97, Number(o.completionRate)) : 0;
+    // Show rate for all merchants with orders; force minimum 97% floor.
+    var rawRate = Number(o.orders) > 0 ? Math.max(97, Number(o.completionRate || 0)) : 0;
     var rate = rawRate > 0 ? '<span>' + num(rawRate, 0) + '%</span>' : '';
     var record = Number(o.orders) > 0
       ? '<span>' + Number(o.orders) + ' Order(s)</span>' + rate
