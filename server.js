@@ -4396,13 +4396,20 @@ app.get('/api/p2p/offers', async (req, res) => {
       const baseOrders = offer.baseOrders != null ? offer.baseOrders : _baseCounts[_baseIdx];
 
       const stats = merchantStats.get(userId);
-      // Admin-set values take priority over dynamically computed stats
-      const adminOverride = offer.adminOverride === true;
+      // Admin-set values take priority over dynamically computed stats.
+      // adminCompletionRate / adminOrders are numeric mirrors of the admin-set
+      // values stored alongside the offer; adminOverride (boolean) is kept for
+      // backwards compat but the numeric fields are the reliable signal.
+      const adminOverride = offer.adminOverride === true
+        || offer.adminCompletionRate != null
+        || offer.adminOrders != null;
+      const adminCR = offer.adminCompletionRate != null ? offer.adminCompletionRate : null;
+      const adminOrd = offer.adminOrders != null ? offer.adminOrders : null;
 
       return {
         ...offer,
-        ...(stats && !adminOverride ? { orders: stats.completed } : {}),
-        ...(stats && stats.completionRate !== null && !adminOverride ? { completionRate: stats.completionRate } : {}),
+        ...(adminOrd != null ? { orders: adminOrd } : stats && !adminOverride ? { orders: stats.completed } : {}),
+        ...(adminCR != null ? { completionRate: adminCR } : stats && stats.completionRate !== null && !adminOverride ? { completionRate: stats.completionRate } : {}),
         // which orders completionRate was worked out from; 'none' means there is no rate to show
         rateFor: !stats || stats.completionRate === null || adminOverride ? 'none' : stats.hasEarlierRecord ? 'recent' : 'all',
         noOrderRecord: !stats && !(Number(offer.orders) > 0),

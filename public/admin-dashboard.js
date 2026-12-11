@@ -1727,10 +1727,12 @@ async function saveP2PAdFields(adId, listEl) {
   try {
     const resp = await apiRequest(`/p2p/ads/${encodeURIComponent(adId)}`, { method: 'PATCH', body: JSON.stringify(payload) });
     const matched = resp?.ad?.matchedCount ?? resp?.matchedCount;
+    const dbState = resp?.ad?._dbState;
     if (matched === 0) {
       alert(`Save failed: offer ${adId} not found in DB`);
     } else {
-      if (statusEl) { statusEl.style.display = 'inline'; setTimeout(() => { statusEl.style.display = 'none'; }, 2500); }
+      const dbInfo = dbState ? ` | DB: cr=${dbState.completionRate} acrr=${dbState.adminCompletionRate} ord=${dbState.orders} ao=${dbState.adminOrders} ov=${dbState.adminOverride}` : '';
+      if (statusEl) { statusEl.textContent = '✓ Saved' + dbInfo; statusEl.style.display = 'inline'; setTimeout(() => { statusEl.style.display = 'none'; statusEl.textContent = '✓ Saved'; }, 5000); }
     }
   } catch (e) {
     alert('Save failed: ' + (e.message || 'Unknown error') + ' (adId=' + adId + ')');
