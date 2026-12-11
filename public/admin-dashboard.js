@@ -1679,7 +1679,7 @@ function renderP2PAdsCards(ads) {
         <div style="min-width:0;">
           <div style="font-size:14px;font-weight:700;color:var(--text-1);">${advertiser} <span style="color:${sideColor};font-weight:800;">• ${side} ${escapeHtml(ad.asset || 'USDT')}</span></div>
           ${email ? `<div style="font-size:12px;color:#3b82f6;margin-top:2px;">✉ ${email}</div>` : ''}
-          <div style="font-size:12px;color:var(--text-2);margin-top:4px;">Price ₹${formatNumber(ad.price, 2)} &nbsp;|&nbsp; Limit ₹${formatNumber(ad.minLimit,2)}–₹${formatNumber(ad.maxLimit,2)}</div>
+          <div style="font-size:12px;color:var(--text-2);margin-top:4px;">Price ₹${formatNumber(ad.price, 2)} &nbsp;|&nbsp; Limit ₹${formatNumber(ad.minLimit,2)}–₹${formatNumber(ad.maxLimit,2)} &nbsp;|&nbsp; <span style="font-family:monospace;color:#94a3b8;">${adId}</span></div>
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;">
           ${p2pStatusBadge(ad.moderationStatus || ad.status || 'ACTIVE')}

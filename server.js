@@ -4327,10 +4327,7 @@ app.get('/api/p2p/offers', async (req, res) => {
           const all = await repos.listOffers(offerBookQuery(normalizedSide, asset));
           return { all, fillable: all, stats: new Map(), funded: new Set() };
         }),
-      (typeof repos.getAllAdminP2PRates === 'function'
-        ? repos.getAllAdminP2PRates()
-        : Promise.reject(new Error('getAllAdminP2PRates not a function'))
-      ).catch((err) => { console.error('[p2p-offers] adminRates error:', err.message); return new Map(); })
+      repos.getAllAdminP2PRates().catch(() => new Map())
     ]);
     const merchantBadgeLookup = buildApprovedMerchantBadgeLookup();
 
@@ -4426,8 +4423,6 @@ app.get('/api/p2p/offers', async (req, res) => {
       };
     });
 
-    res.setHeader('X-Admin-Rates-Count', adminRates.size);
-    res.setHeader('X-Admin-Rates-Keys', [...adminRates.keys()].join(',') || 'none');
     return res.json({
       side: normalizedSide,
       asset,

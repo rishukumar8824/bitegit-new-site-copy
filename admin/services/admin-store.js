@@ -2123,9 +2123,18 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
   async function listP2PAds(params = {}) {
     const { page, limit, skip } = parsePagination(params);
     const side = String(params.side || '').trim().toLowerCase();
+    const statusParam = String(params.status || '').trim().toUpperCase();
     const query = {};
     if (['buy', 'sell'].includes(side)) {
       query.side = side;
+    }
+    if (statusParam === 'ACTIVE') {
+      query.$and = [
+        { $or: [{ status: 'ACTIVE' }, { status: { $exists: false } }] },
+        { $or: [{ moderationStatus: 'APPROVED' }, { moderationStatus: { $exists: false } }] }
+      ];
+    } else if (statusParam && statusParam !== 'ALL') {
+      query.status = statusParam;
     }
 
     const [rows, total] = await Promise.all([
