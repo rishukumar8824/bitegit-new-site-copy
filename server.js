@@ -4279,8 +4279,11 @@ function offerBookQuery(side, asset) {
 
 async function readOfferBook(side, asset) {
   const all = await repos.listOffers(offerBookQuery(side, asset));
-  const [capacity, stats, funded, adminRates] = await Promise.all([
-    walletService.sellAdCapacity(all),
+  const [capacity, stats, funded] = await Promise.all([
+    walletService.sellAdCapacity(all).catch((error) => {
+      console.error('[p2p-offers] capacity check failed:', error.message);
+      return new Map();
+    }),
     // If either of these fails the cards fall back to the ad's own numbers.
     repos.getMerchantOrderStats(all.map((offer) => offer.createdByUserId)).catch((error) => {
       console.error('[p2p-offers] merchant order stats failed:', error.message);
@@ -4289,15 +4292,11 @@ async function readOfferBook(side, asset) {
     walletService.fundedSellAds(all).catch((error) => {
       console.error('[p2p-offers] escrow check failed:', error.message);
       return new Set();
-    }),
-    repos.getAllAdminP2PRates().catch((error) => {
-      console.error('[p2p-offers] admin rates load failed:', error.message);
-      return new Map();
     })
   ]);
   // an ad its seller cannot fill stays listed, marked so that buyers are not sent into it
   const fillable = all.map((offer) => fitAdToCapacity(offer, capacity) || { ...offer, unavailable: true });
-  return { all, fillable, stats, funded, adminRates };
+  return { all, fillable, stats, funded };
 }
 
 // Keeps the two lists everybody opens ready before they are asked for.
@@ -4321,12 +4320,15 @@ app.get('/api/p2p/offers', async (req, res) => {
   const normalizedSide = side === 'sell' ? 'sell' : 'buy';
 
   try {
-    const book = await offerBooks.get(`${normalizedSide}|${asset}`, () => readOfferBook(normalizedSide, asset))
-      .catch(async (error) => {
-        console.error('[p2p-offers] seller balance check failed:', error.message);
-        const all = await repos.listOffers(offerBookQuery(normalizedSide, asset));
-        return { all, fillable: all, stats: new Map(), funded: new Set() };
-      });
+    const [book, adminRates] = await Promise.all([
+      offerBooks.get(`${normalizedSide}|${asset}`, () => readOfferBook(normalizedSide, asset))
+        .catch(async (error) => {
+          console.error('[p2p-offers] offer book failed:', error.message);
+          const all = await repos.listOffers(offerBookQuery(normalizedSide, asset));
+          return { all, fillable: all, stats: new Map(), funded: new Set() };
+        }),
+      repos.getAllAdminP2PRates().catch(() => new Map())
+    ]);
     const merchantBadgeLookup = buildApprovedMerchantBadgeLookup();
 
     // Get blocked user IDs for the logged-in user (if authenticated)
@@ -4373,7 +4375,6 @@ app.get('/api/p2p/offers', async (req, res) => {
 
     const merchantStats = book.stats;
     const fundedAds = book.funded;
-    const adminRates = book.adminRates || new Map();
     const enriched = paginated.map((offer) => {
       const userId = String(offer.createdByUserId || '').trim();
       const advertiserName = String(offer.advertiser || '').trim();
