@@ -500,15 +500,15 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- Bybit-style App Smart Banner -->
 <style>
 #btx-app-banner{
-  position:fixed;top:0;left:0;right:0;z-index:9999;
+  position:fixed;top:46px;left:0;right:0;z-index:998;
   background:rgba(18,18,18,0.97);backdrop-filter:blur(16px);
   border-bottom:1px solid rgba(255,255,255,0.1);
   display:flex;align-items:center;gap:12px;
   padding:10px 16px;
-  padding-top:calc(10px + env(safe-area-inset-top));
-  transition:transform 0.3s ease;
+  transition:transform 0.3s ease,opacity 0.3s ease;
 }
-#btx-app-banner.hidden{transform:translateY(-110%);}
+@media(min-width:768px){#btx-app-banner{top:64px;}}
+#btx-app-banner.hidden{transform:translateY(calc(-100% - 80px));opacity:0;pointer-events:none;}
 #btx-banner-close{
   background:none;border:none;cursor:pointer;
   color:rgba(255,255,255,0.4);font-size:18px;line-height:1;
