@@ -500,14 +500,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- Bybit-style App Smart Banner -->
 <style>
 #btx-app-banner{
-  position:fixed;top:46px;left:0;right:0;z-index:998;
+  position:fixed;top:0;left:0;right:0;z-index:9999;
   background:rgba(18,18,18,0.97);backdrop-filter:blur(16px);
   border-bottom:1px solid rgba(255,255,255,0.1);
   display:flex;align-items:center;gap:12px;
   padding:10px 16px;
   transition:transform 0.3s ease,opacity 0.3s ease;
 }
-@media(min-width:768px){#btx-app-banner{top:64px;}}
+html.btx-banner-on body{padding-top:65px;}
 #btx-app-banner.hidden{transform:translateY(calc(-100% - 80px));opacity:0;pointer-events:none;}
 #btx-banner-close{
   background:none;border:none;cursor:pointer;
@@ -551,7 +551,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 #btx-banner-open:hover{opacity:0.88;}
 </style>
 <div id="btx-app-banner">
-  <button id="btx-banner-close" onclick="document.getElementById('btx-app-banner').classList.add('hidden');localStorage.setItem('btx_banner_closed','1');">✕</button>
+  <button id="btx-banner-close" onclick="window.btxBannerOffset&&window.btxBannerOffset(false);document.getElementById('btx-app-banner').classList.add('hidden');document.documentElement.classList.remove('btx-banner-on');localStorage.setItem('btx_banner_closed','1');">✕</button>
   <img id="btx-banner-logo" src="/cdn/brand/logo.png" alt="Bitcovex"/>
   <div id="btx-banner-info">
     <div class="btx-name">Get the Bitcovex App</div>
@@ -564,6 +564,18 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   if(localStorage.getItem('btx_banner_closed')==='1'){
     var b=document.getElementById('btx-app-banner');
     if(b) b.classList.add('hidden');
+  } else {
+    document.documentElement.classList.add('btx-banner-on');
+  }
+  // The site header is a fixed bar pinned to top:0; while the app banner is showing, move it just below the banner.
+  window.btxBannerOffset=function(on){
+    var h=document.querySelector('header'); var w=h&&h.parentElement;
+    if(!w) return false;
+    if(on) w.style.setProperty('top','65px','important'); else w.style.removeProperty('top');
+    return true;
+  };
+  if(document.documentElement.classList.contains('btx-banner-on')){
+    var tries=0, t=setInterval(function(){ if(window.btxBannerOffset(true)||++tries>60) clearInterval(t); },200);
   }
 })();
 </script>
