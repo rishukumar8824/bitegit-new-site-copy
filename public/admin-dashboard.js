@@ -966,7 +966,7 @@ function renderUsersTable(users, merchantMap) {
     return `
     <tr class="user-row" data-profile-id="${user.userId}" style="cursor:pointer;transition:background 0.15s;" title="Click to view full profile">
       <td class="admin-td" style="font-family:monospace;font-size:11px;color:var(--accent);">${user.userId}</td>
-      <td class="admin-td" style="font-weight:500;">${onlineDot}${user.email}<span id="appmark-${user.userId}">${appMarks(user.userId)}</span><br><span style="font-size:10px;color:var(--text-2);">${onlineLabel}</span></td>
+      <td class="admin-td" style="font-weight:500;">${onlineDot}${user.email}<span id="appmark-${user.userId}">${appMarks(user.userId)}</span>${Number(user.activeOrders || 0) > 0 ? `<span data-open-p2p="${user.userId}" title="Open P2P order(s) - click to open P2P Control" style="font-size:9px;font-weight:700;padding:1px 6px;border-radius:8px;margin-left:5px;background:rgba(249,115,22,0.18);color:#f97316;white-space:nowrap;cursor:pointer;">🟠 ${Number(user.activeOrders)} order${Number(user.activeOrders) > 1 ? 's' : ''}</span>` : ''}<br><span style="font-size:10px;color:var(--text-2);">${onlineLabel}</span></td>
       <td class="admin-td">${statusBadge(user.role)}</td>
       <td class="admin-td">${statusBadge(user.status)}</td>
       <td class="admin-td">${statusBadge(user.kycStatus)}</td>
@@ -1741,13 +1741,16 @@ async function saveP2PAdFields(adId, listEl) {
   }
 }
 
-async function loadP2PTab(tab) {
+async function loadP2PTab(tab, opts) {
+  const silent = !!(opts && opts.silent);
   const tbody = document.getElementById('p2pTradesTableBody');
   const tableWrap = document.getElementById('p2pTableWrap');
   const adsList = document.getElementById('p2pAdsList');
   if (!tbody) return;
 
-  if (tab === 'ads') {
+  if (silent) {
+    // background refresh: keep the current rows on screen, no spinner flash
+  } else if (tab === 'ads') {
     // Ads render as cards (see renderP2PAdsCards) — the table stays hidden for this tab.
     if (adsList) { adsList.style.display = 'flex'; adsList.innerHTML = '<div style="text-align:center;color:var(--text-2);padding:32px;"><div class="spin" style="margin:auto;"></div></div>'; }
     if (tableWrap) tableWrap.style.display = 'none';
@@ -1790,7 +1793,7 @@ async function loadP2PTab(tab) {
 
     renderP2PTradesTable(orders, tab);
   } catch (err) {
-    if (tbody) tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--red);padding:32px;">Error: ${escapeHtml(err.message)}</td></tr>`;
+    if (tbody && !silent) tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--red);padding:32px;">Error: ${escapeHtml(err.message)}</td></tr>`;
   }
 }
 
@@ -1907,7 +1910,8 @@ async function adminP2PCancelOrder(orderId, btn) {
   }
 }
 
-async function loadP2P() {
+async function loadP2P(opts) {
+  const silent = !!(opts && opts.silent);
   // Load all tabs counts first (parallel)
   const [tradesData, adsData, completedData, disputesData, cancelledData, settingsPayload] = await Promise.all([
     apiRequest('/p2p/trades?status=ACTIVE&limit=50').catch(() => apiRequest('/p2p/orders?status=ACTIVE&limit=50').catch(() => ({}))),
@@ -1959,7 +1963,7 @@ async function loadP2P() {
   }
 
   // Load current active tab
-  loadP2PTab(_p2pActiveTab);
+  loadP2PTab(_p2pActiveTab, { silent });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2864,6 +2868,12 @@ async function handleUsersAction(event) {
   // Row click — open profile drawer
   const row = event.target.closest('tr.user-row');
   const button = event.target.closest('[data-user-action]');
+
+  // Orange "N order" badge: jump straight to P2P Control (live trades)
+  if (!button && event.target.closest('[data-open-p2p]')) {
+    changeView('p2p').catch(() => {});
+    return;
+  }
 
   // If clicked on a button, handle that; otherwise open profile from row click
   if (!button) {

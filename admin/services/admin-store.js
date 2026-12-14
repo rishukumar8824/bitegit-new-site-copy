@@ -867,6 +867,28 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
     const profileMap = new Map(profiles.map((item) => [item.userId, item]));
     const walletMap = new Map(walletRows.map((item) => [item.userId, item]));
 
+    // Open P2P orders per user (buyer or seller), so the list can flag users who just placed an
+    // order. Best-effort: never let this break the users list.
+    const activeOrderMap = new Map();
+    try {
+      const openStatuses = ['CREATED', 'PENDING', 'PAID', 'PAYMENT_SENT', 'DISPUTED'];
+      const countBy = (field) => p2pOrders
+        .aggregate(
+          [
+            { $match: { [field]: { $in: userIds }, status: { $in: openStatuses } } },
+            { $group: { _id: '$' + field, n: { $sum: 1 } } }
+          ],
+          { maxTimeMS: 3000 }
+        )
+        .toArray();
+      const [asBuyer, asSeller] = await Promise.all([countBy('buyerUserId'), countBy('sellerUserId')]);
+      for (const row of [...asBuyer, ...asSeller]) {
+        activeOrderMap.set(row._id, (activeOrderMap.get(row._id) || 0) + row.n);
+      }
+    } catch (_) {
+      // ignore: badges simply will not show
+    }
+
     let users = credentials.map((item) => {
       const userId = makeP2PUserId(item.email);
       const profile = profileMap.get(userId);
@@ -887,6 +909,7 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
         sellRestricted: profile?.sellRestricted === true,
         buyRestricted: profile?.buyRestricted === true,
         withdrawalBanned: profile?.withdrawalBanned === true,
+        activeOrders: activeOrderMap.get(userId) || 0,
         balance: getAvailableBalance(wallet),
         lockedBalance: toNumber(wallet?.lockedBalance, 0),
         updatedAt: toDate(item.updatedAt || item.createdAt || Date.now()).toISOString(),
@@ -2219,7 +2242,8 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
     const [rows, total] = await Promise.all([
       p2pOrders
         .find(query, statusParam === 'DISPUTED' ? {} : { projection: { messages: 0 } })
-        .sort({ updatedAt: -1 })
+        // finished orders: newest completion first (updatedAt moves when chat continues after release)
+        .sort(statusParam === 'COMPLETED' ? { completedAt: -1, updatedAt: -1 } : { updatedAt: -1 })
         .skip(skip)
         .limit(limit)
         .toArray(),
