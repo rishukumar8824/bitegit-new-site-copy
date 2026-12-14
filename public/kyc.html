@@ -90,6 +90,7 @@ h1{margin:6px 0 0;text-align:center;font-size:22px;line-height:1.25;font-weight:
       <div class="lab">Last name <i>*</i></div><input class="inp" id="fLast" placeholder="Last name" autocomplete="family-name"><div class="errtxt hidden" id="eLast">Required</div>
       <div class="lab">Nationality <i>*</i></div><button type="button" class="sel" id="selNat"></button>
       <div class="lab">Date of birth <i>*</i></div><input class="inp" id="fDob" type="date" placeholder="dd/mm/yyyy"><div class="errtxt hidden" id="eDob">Required</div>
+      <div class="lab">Mobile number <i>*</i></div><input class="inp" id="fMobile" type="tel" inputmode="tel" placeholder="+91 98765 43210" autocomplete="tel"><div class="errtxt hidden" id="eMobile">Enter a valid mobile number with country code</div>
     </section>
 
     <!-- STEP 2 -->
@@ -152,7 +153,7 @@ h1{margin:6px 0 0;text-align:center;font-size:22px;line-height:1.25;font-weight:
   function emoji(c){ return c.toUpperCase().replace(/./g,function(ch){return String.fromCodePoint(0x1F1E6+ch.charCodeAt(0)-65);}); }
   function flag(c){ return '<img class="flag" alt="" src="https://flagcdn.com/48x36/'+c.toLowerCase()+'.png" onerror="this.outerHTML=\'<span>'+emoji(c)+'</span>\'">'; }
   var $=function(id){return document.getElementById(id);};
-  var D={first:'',middle:'',last:'',nat:'IN',dob:'',iss:'IN',doc:'',front:null,back:null,addr:null};
+  var D={first:'',middle:'',last:'',nat:'IN',dob:'',mobile:'',iss:'IN',doc:'',front:null,back:null,addr:null};
   var S={id:'NOT_SUBMITTED',idWhy:'',ad:'none',adWhy:'',loggedIn:true};
   var page='hub', prev='hub', pickFor=null, busy=false;
 
@@ -243,8 +244,8 @@ h1{margin:6px 0 0;text-align:center;font-size:22px;line-height:1.25;font-weight:
   $('selIss').addEventListener('click',function(){ openPicker('iss'); });
   $('selDoc').addEventListener('click',function(){ show('2'); paintSel($('selIss'),D.iss,cname(D.iss)); });
 
-  function saveStep1(){ D.first=$('fFirst').value; D.middle=$('fMiddle').value; D.last=$('fLast').value; D.dob=$('fDob').value; }
-  function fillStep1(){ $('fFirst').value=D.first; $('fMiddle').value=D.middle; $('fLast').value=D.last; $('fDob').value=D.dob; paintSel($('selNat'),D.nat,cname(D.nat)); $('fDob').max=new Date().toISOString().slice(0,10); }
+  function saveStep1(){ D.first=$('fFirst').value; D.middle=$('fMiddle').value; D.last=$('fLast').value; D.dob=$('fDob').value; D.mobile=$('fMobile').value; }
+  function fillStep1(){ $('fFirst').value=D.first; $('fMiddle').value=D.middle; $('fLast').value=D.last; $('fDob').value=D.dob; $('fMobile').value=D.mobile; paintSel($('selNat'),D.nat,cname(D.nat)); $('fDob').max=new Date().toISOString().slice(0,10); }
 
   /* photo handling: every upload is redrawn as a JPEG small enough to send quickly */
   var MAX_FILE_MB=50, TARGET_CHARS=900000, reading=0;
@@ -321,6 +322,8 @@ h1{margin:6px 0 0;text-align:center;font-size:22px;line-height:1.25;font-weight:
       saveStep1(); var bad=false;
       [['first','eFirst'],['last','eLast'],['dob','eDob']].forEach(function(p){ var miss=!D[p[0]].trim(); $(p[1]).classList.toggle('hidden',!miss); if(miss) bad=true; });
       $('fFirst').classList.toggle('err',!D.first.trim()); $('fLast').classList.toggle('err',!D.last.trim()); $('fDob').classList.toggle('err',!D.dob);
+      var mob=D.mobile.replace(/[\s\-().]/g,''); var mobOk=/^\+[1-9]\d{7,14}$/.test(mob)||/^\d{10}$/.test(mob);
+      $('eMobile').classList.toggle('hidden',mobOk); $('fMobile').classList.toggle('err',!mobOk); if(!mobOk) bad=true;
       if(!bad){ paintSel($('selIss'),D.iss,cname(D.iss)); show('2'); }
     } else if(page==='2'){
       if(D.doc){ show('3'); }
@@ -328,7 +331,7 @@ h1{margin:6px 0 0;text-align:center;font-size:22px;line-height:1.25;font-weight:
       var miss=false; if(!D.front){ $('eFront').classList.remove('hidden'); miss=true; } if(needBack()&&!D.back){ $('eBack').classList.remove('hidden'); miss=true; }
       if(miss) return;
       busy=true; $('mainBtn').disabled=true; $('mainBtn').textContent='Please wait…'; $('eSubmit').classList.add('hidden');
-      sendDocs('/api/p2p/kyc/identity',{firstName:D.first.trim(),middleName:D.middle.trim()||undefined,lastName:D.last.trim(),nationality:D.nat,dateOfBirth:D.dob,docType:D.doc,issuingCountry:D.iss,frontImage:D.front,backImage:needBack()?D.back:undefined},
+      sendDocs('/api/p2p/kyc/identity',{firstName:D.first.trim(),middleName:D.middle.trim()||undefined,lastName:D.last.trim(),nationality:D.nat,dateOfBirth:D.dob,mobileNumber:D.mobile.trim(),docType:D.doc,issuingCountry:D.iss,frontImage:D.front,backImage:needBack()?D.back:undefined},
         function(){ $('mainBtn').textContent='Server busy, retrying…'; })
       .then(function(r){ busy=false;
         if(r.ok){ done('Under Review','Your documents were sent to our team. This usually takes 24-48 hours. You will get an email once it is reviewed.'); }

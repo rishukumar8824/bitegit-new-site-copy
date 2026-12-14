@@ -1013,7 +1013,7 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       role: String(credential?.role || 'USER').toUpperCase(),
       fullName,
       dob: String(kycRequest?.dateOfBirth || ''),
-      mobile: String(credential?.phone || credential?.mobile || credential?.phoneNumber || ''),
+      mobile: String(credential?.phone || credential?.mobile || credential?.phoneNumber || kycRequest?.mobileNumber || ''),
       country: String(credential?.country || ''),
       address: String(credential?.address || ''),
       createdAt: iso(credential?.createdAt),
@@ -1031,6 +1031,7 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
         lastName: String(kycRequest.lastName || ''),
         fullName,
         dob: String(kycRequest.dateOfBirth || ''),
+        mobileNumber: String(kycRequest.mobileNumber || ''),
         aadhaarMasked: String(kycRequest.aadhaarMasked || ''),
         submittedAt: iso(kycRequest.createdAt),
         hasAadhaarFront: !!kycRequest.aadhaarFrontImage,
@@ -1264,6 +1265,7 @@ function createAdminStore({ collections, repos, walletService, tokenService, isD
       lastName: req.lastName || '',
       nationality: req.nationality || '',
       dob: req.dateOfBirth || '',
+      mobileNumber: req.mobileNumber || '',
       docType: req.docType || '',
       issuingCountry: req.issuingCountry || ''
     };

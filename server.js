@@ -2904,6 +2904,22 @@ function validateKycPersonName(raw, label, required) {
   return v;
 }
 
+// Mobile number for KYC: "+<country code><number>" (8-15 digits). A bare 10-digit number is taken as Indian (+91).
+function validateKycMobile(raw) {
+  const v = String(raw || '').trim().replace(/[\s\-().]/g, '');
+  if (!v) throw new Error('Mobile number is required.');
+  let digits;
+  if (v.startsWith('+')) {
+    digits = v.slice(1);
+  } else if (/^\d{10}$/.test(v)) {
+    digits = '91' + v;
+  } else {
+    throw new Error('Enter your mobile number with country code, e.g. +919876543210.');
+  }
+  if (!/^[1-9]\d{7,14}$/.test(digits)) throw new Error('Mobile number is not valid.');
+  return '+' + digits;
+}
+
 function validateKycDateOfBirth(raw) {
   const v = String(raw || '').trim();
   const m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -2951,6 +2967,7 @@ app.post('/api/p2p/kyc/identity', requiresP2PUser, async (req, res) => {
       lastName: validateKycPersonName(body.lastName, 'Last name', true),
       nationality: String(body.nationality || '').trim() ? validateKycIso2(body.nationality, 'Nationality') : '',
       dateOfBirth: validateKycDateOfBirth(body.dateOfBirth),
+      mobileNumber: validateKycMobile(body.mobileNumber),
       docType,
       issuingCountry: String(body.issuingCountry || '').trim() ? validateKycIso2(body.issuingCountry, 'Issuing country') : ''
     };

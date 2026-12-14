@@ -3470,6 +3470,7 @@ function renderUpUserFilledDetails(user) {
     row('KYC Request', kyc.requestId),
     row('First / Last Name', [kyc.firstName, kyc.lastName].filter(Boolean).join(' ')),
     row('Date of Birth', kyc.dob),
+    row('Mobile', kyc.mobileNumber),
     row('Aadhaar', kyc.aadhaarMasked),
     row('Submitted At', kyc.submittedAt ? formatDate(kyc.submittedAt) : ''),
     row('Documents', [kyc.hasAadhaarFront && 'Aadhaar front', kyc.hasAadhaarBack && 'Aadhaar back', kyc.hasSelfie && 'Selfie', kyc.hasVideo && 'Video'].filter(Boolean).join(', ') || 'none'),
