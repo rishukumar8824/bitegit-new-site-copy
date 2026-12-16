@@ -90,7 +90,7 @@ h1{margin:6px 0 0;text-align:center;font-size:22px;line-height:1.25;font-weight:
       <div class="lab">Last name <i>*</i></div><input class="inp" id="fLast" placeholder="Last name" autocomplete="family-name"><div class="errtxt hidden" id="eLast">Required</div>
       <div class="lab">Nationality <i>*</i></div><button type="button" class="sel" id="selNat"></button>
       <div class="lab">Date of birth <i>*</i></div><input class="inp" id="fDob" type="date" placeholder="dd/mm/yyyy"><div class="errtxt hidden" id="eDob">Required</div>
-      <div class="lab">Mobile number <i>*</i></div><input class="inp" id="fMobile" type="tel" inputmode="tel" placeholder="+91 98765 43210" autocomplete="tel"><div class="errtxt hidden" id="eMobile">Enter a valid mobile number with country code</div>
+      <div class="lab">Mobile number <span style="color:#848e9c;font-size:12px">(optional)</span></div><input class="inp" id="fMobile" type="tel" inputmode="tel" placeholder="+91 98765 43210" autocomplete="tel"><div class="errtxt hidden" id="eMobile">Enter a valid mobile number with country code</div>
     </section>
 
     <!-- STEP 2 -->
@@ -322,7 +322,7 @@ h1{margin:6px 0 0;text-align:center;font-size:22px;line-height:1.25;font-weight:
       saveStep1(); var bad=false;
       [['first','eFirst'],['last','eLast'],['dob','eDob']].forEach(function(p){ var miss=!D[p[0]].trim(); $(p[1]).classList.toggle('hidden',!miss); if(miss) bad=true; });
       $('fFirst').classList.toggle('err',!D.first.trim()); $('fLast').classList.toggle('err',!D.last.trim()); $('fDob').classList.toggle('err',!D.dob);
-      var mob=D.mobile.replace(/[\s\-().]/g,''); var mobOk=/^\+[1-9]\d{7,14}$/.test(mob)||/^\d{10}$/.test(mob);
+      var mob=D.mobile.replace(/[\s\-().]/g,''); var mobOk=!mob||/^\+[1-9]\d{7,14}$/.test(mob)||/^\d{10}$/.test(mob);
       $('eMobile').classList.toggle('hidden',mobOk); $('fMobile').classList.toggle('err',!mobOk); if(!mobOk) bad=true;
       if(!bad){ paintSel($('selIss'),D.iss,cname(D.iss)); show('2'); }
     } else if(page==='2'){

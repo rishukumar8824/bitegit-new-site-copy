@@ -2907,7 +2907,7 @@ function validateKycPersonName(raw, label, required) {
 // Mobile number for KYC: "+<country code><number>" (8-15 digits). A bare 10-digit number is taken as Indian (+91).
 function validateKycMobile(raw) {
   const v = String(raw || '').trim().replace(/[\s\-().]/g, '');
-  if (!v) throw new Error('Mobile number is required.');
+  if (!v) return '';
   let digits;
   if (v.startsWith('+')) {
     digits = v.slice(1);
