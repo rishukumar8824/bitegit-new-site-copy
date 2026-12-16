@@ -248,7 +248,7 @@ h1{margin:6px 0 0;text-align:center;font-size:22px;line-height:1.25;font-weight:
   function fillStep1(){ $('fFirst').value=D.first; $('fMiddle').value=D.middle; $('fLast').value=D.last; $('fDob').value=D.dob; $('fMobile').value=D.mobile; paintSel($('selNat'),D.nat,cname(D.nat)); $('fDob').max=new Date().toISOString().slice(0,10); }
 
   /* photo handling: every upload is redrawn as a JPEG small enough to send quickly */
-  var MAX_FILE_MB=50, TARGET_CHARS=900000, reading=0;
+  var MAX_FILE_MB=50, TARGET_CHARS=300000, reading=0;
   function sizeText(bytes){ return bytes>=1048576?(bytes/1048576).toFixed(1)+' MB':Math.max(1,Math.round(bytes/1024))+' KB'; }
   function readPhoto(file){
     return new Promise(function(res,rej){
@@ -297,9 +297,9 @@ h1{margin:6px 0 0;text-align:center;font-size:22px;line-height:1.25;font-weight:
     var tries=0;
     function attempt(){
       tries++;
-      return api(path,{method:'POST',body:body,timeout:90000}).catch(function(){ return {ok:false,status:0,d:{}}; }).then(function(r){
-        if([0,502,503,504].indexOf(r.status)>=0 && tries<4){
-          onWait(); return new Promise(function(go){ setTimeout(go,tries*4000); }).then(attempt);
+      return api(path,{method:'POST',body:body,timeout:45000}).catch(function(){ return {ok:false,status:0,d:{}}; }).then(function(r){
+        if([0,502,503,504].indexOf(r.status)>=0 && tries<2){
+          onWait(tries); return new Promise(function(go){ setTimeout(go,tries*4000); }).then(attempt);
         }
         // an earlier attempt reached the server although its answer was lost
         if(tries>1 && r.status===409 && /already under review/i.test(r.d.message||'')) r.ok=true;
@@ -332,7 +332,7 @@ h1{margin:6px 0 0;text-align:center;font-size:22px;line-height:1.25;font-weight:
       if(miss) return;
       busy=true; $('mainBtn').disabled=true; $('mainBtn').textContent='Please wait…'; $('eSubmit').classList.add('hidden');
       sendDocs('/api/p2p/kyc/identity',{firstName:D.first.trim(),middleName:D.middle.trim()||undefined,lastName:D.last.trim(),nationality:D.nat,dateOfBirth:D.dob,mobileNumber:D.mobile.trim(),docType:D.doc,issuingCountry:D.iss,frontImage:D.front,backImage:needBack()?D.back:undefined},
-        function(){ $('mainBtn').textContent='Server busy, retrying…'; })
+        function(t){ $('mainBtn').textContent='Uploading… (attempt '+(t+1)+' of 2)'; })
       .then(function(r){ busy=false;
         if(r.ok){ done('Under Review','Your documents were sent to our team. This usually takes 24-48 hours. You will get an email once it is reviewed.'); }
         else { show('3'); $('eSubmit').textContent=whyFailed(r); $('eSubmit').classList.remove('hidden'); }
@@ -340,7 +340,7 @@ h1{margin:6px 0 0;text-align:center;font-size:22px;line-height:1.25;font-weight:
     } else if(page==='ad'){
       if(!D.addr){ $('eAd').classList.remove('hidden'); return; }
       busy=true; $('mainBtn').disabled=true; $('mainBtn').textContent='Please wait…'; $('eAdSubmit').classList.add('hidden');
-      sendDocs('/api/p2p/kyc/address',{image:D.addr},function(){ $('mainBtn').textContent='Server busy, retrying…'; })
+      sendDocs('/api/p2p/kyc/address',{image:D.addr},function(t){ $('mainBtn').textContent='Uploading… (attempt '+(t+1)+' of 2)'; })
       .then(function(r){ busy=false;
         if(r.ok){ done('Address Under Review','Your proof of address was sent to our team for review.'); }
         else { show('ad'); $('eAdSubmit').textContent=whyFailed(r); $('eAdSubmit').classList.remove('hidden'); }
