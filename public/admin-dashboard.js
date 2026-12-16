@@ -2103,6 +2103,11 @@ async function openTicket(ticketId) {
   }, 10000);
 }
 
+// Double green tick once the user has read the reply, single grey tick until then.
+function supportReadTick(read) {
+  return `<span title="${read ? 'Read by user' : 'Sent, not read yet'}" style="margin-left:5px;font-size:12px;font-weight:700;letter-spacing:-3px;padding-right:3px;color:${read ? 'var(--green)' : 'var(--text-2)'};">${read ? '✓✓' : '✓'}</span>`;
+}
+
 async function renderTicketChat(ticketId, silent = false) {
   try {
     const ticket = await apiRequest(`/support/tickets/${encodeURIComponent(ticketId)}`);
@@ -2127,6 +2132,9 @@ async function renderTicketChat(ticketId, silent = false) {
     const messages = Array.isArray(ticket.messages) ? ticket.messages : [];
     const chatMessages = document.getElementById('supportChatMessages');
     const wasAtBottom = !chatMessages || (chatMessages.scrollHeight - chatMessages.clientHeight - chatMessages.scrollTop < 60);
+
+    // The user's app and site report when the chat was read; replies sent before that are read.
+    const readAt = Date.parse(ticket.lastReadByUserAt || '') || 0;
 
     if (chatMessages) {
       chatMessages.innerHTML = messages.length === 0
@@ -2153,7 +2161,7 @@ async function renderTicketChat(ticketId, silent = false) {
                 ${hasImg ? '<img src="' + escapeHtml(rawImg) + '" alt="Photo" style="max-width:220px;max-height:280px;border-radius:8px;display:block;cursor:zoom-in;' + (text ? 'margin-bottom:6px;' : '') + '" onerror="this.style.display=\'none\'" onclick="window.open(this.src,\'_blank\')"/>' : ''}
                 ${text ? `<p style="font-size:13px;color:var(--text-1);margin:0;white-space:pre-wrap;line-height:1.55;">${text}</p>` : ''}
               </div>
-              <span style="font-size:10px;color:var(--text-2);margin-top:4px;opacity:.55;">${formatDate(msg.createdAt)}</span>
+              <span style="font-size:10px;color:var(--text-2);margin-top:4px;"><span style="opacity:.55;">${formatDate(msg.createdAt)}</span>${isAdmin ? supportReadTick(Date.parse(msg.createdAt) <= readAt) : ''}</span>
             </div>`;
           }).join('');
 
