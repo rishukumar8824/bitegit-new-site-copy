@@ -5574,3 +5574,17 @@ document.addEventListener('DOMContentLoaded', function() {
 document.querySelectorAll('[data-admin-page]').forEach((link) => {
   link.href = `${window.location.pathname.replace(/\/+$/, '')}/${link.dataset.adminPage}`;
 });
+
+// Phone layout: rows are shown as cards, so each cell carries its column name.
+(function labelTableCells() {
+  const label = () => document.querySelectorAll('table.admin-table').forEach((table) => {
+    const heads = [...table.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+    table.querySelectorAll('tbody tr').forEach((row) => {
+      [...row.children].forEach((cell, i) => {
+        if (cell.colSpan === 1 && heads[i]) cell.setAttribute('data-label', heads[i]);
+      });
+    });
+  });
+  new MutationObserver(label).observe(document.body, { childList: true, subtree: true });
+  label();
+})();
